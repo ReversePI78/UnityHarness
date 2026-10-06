@@ -67,7 +67,9 @@ class ManagementTests(unittest.TestCase):
         path.write_text(path.read_text(encoding='utf-8')+text, encoding='utf-8')
 
     def promotion(self, rel='docs/ai/CODING_CONVENTIONS.md'):
-        return m.prepare_promote(self.project, [rel], '1.1.1', self.plan)
+        version = (self.package/'VERSION').read_text().strip().split('.')
+        next_version = '.'.join(version[:2]+[str(int(version[2])+1)])
+        return m.prepare_promote(self.project, [rel], next_version, self.plan)
 
     def test_source_binding_preserves_every_existing_project_file(self):
         before = {p.relative_to(self.project).as_posix():p.read_bytes() for p in self.project.rglob('*') if p.is_file()}
@@ -303,6 +305,21 @@ class ManagementTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'remote changed'):
             m.publish(self.publish_plan)
         self.assertEqual(before, m.head())
+
+    def test_fetch_account_selection_is_local_and_validated(self):
+        clone = self.base/'New account cache'
+        m.fetch(str(self.remote), clone, username='ShimJitae')
+        self.assertEqual('ShimJitae', self.run_git(clone, 'config', '--local', 'credential.username'))
+        m.fetch(str(self.remote), clone, username='ReversePI78')
+        self.assertEqual('ReversePI78', self.run_git(clone, 'config', '--local', 'credential.username'))
+        config = (clone/'.git/config').read_bytes()
+        with self.assertRaises(ValueError):
+            m.fetch(str(self.remote), clone, username='token@example.com')
+        self.assertEqual(config, (clone/'.git/config').read_bytes())
+        self.edit(clone, 'README.md', '\nLocal customization\n')
+        with self.assertRaisesRegex(ValueError, 'Local source changes'):
+            m.fetch(str(self.remote), clone, username='ShimJitae')
+        self.assertEqual(config, (clone/'.git/config').read_bytes())
 
     def test_fetch_fast_forward_and_preserve_dirty_clone(self):
         clone = self.base/'Another PC 도구'/'Source'

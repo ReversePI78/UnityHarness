@@ -148,8 +148,10 @@ def connect(repository, branch='main', username=None, author_name=None, author_e
     return {'source': str(PACKAGE), **value, 'remote_commit': remote_head()}
 
 
-def fetch(repository, destination, branch='main'):
+def fetch(repository, destination, branch='main', username=None):
     repository_id(repository)
+    if username is not None and not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})', username):
+        raise ValueError('Use a GitHub account name, not a credential.')
     root = Path(destination).resolve()
     if root.exists() and any(root.iterdir()):
         config = source_repository(root)
@@ -157,6 +159,8 @@ def fetch(repository, destination, branch='main'):
             raise ValueError('Destination belongs to a different source.')
         if output(root, 'status', '--porcelain'):
             raise ValueError('Local source changes exist; do not overwrite them with an update.')
+        if username:
+            git(root, 'config', '--local', 'credential.username', username)
         remote = remote_head(root)
         if remote is None:
             raise ValueError('Remote source has not been published yet.')
@@ -165,7 +169,8 @@ def fetch(repository, destination, branch='main'):
         git(root, 'merge', '--ff-only', remote)
     else:
         root.parent.mkdir(parents=True, exist_ok=True)
-        git(root.parent, 'clone', '--single-branch', '--branch', branch, repository, str(root))
+        account = ['--config', 'credential.username='+username] if username else []
+        git(root.parent, 'clone', *account, '--single-branch', '--branch', branch, repository, str(root))
         config = source_repository(root)
         if repository_id(config['repository']) != repository_id(repository) or config['branch'] != branch:
             raise ValueError('Cloned package configuration does not match the requested source.')
@@ -520,6 +525,7 @@ def main():
     get.add_argument('--repository', required=True)
     get.add_argument('--destination', required=True)
     get.add_argument('--branch', default='main')
+    get.add_argument('--username')
     association = commands.add_parser('bind')
     association.add_argument('--project', required=True)
     association.add_argument('--backup-root')
@@ -547,7 +553,7 @@ def main():
     if args.command == 'connect':
         result = connect(args.repository, args.branch, args.username, args.author_name, args.author_email)
     elif args.command == 'fetch':
-        result = fetch(args.repository, args.destination, args.branch)
+        result = fetch(args.repository, args.destination, args.branch, args.username)
     elif args.command == 'bind':
         result = bind(args.project, args.backup_root)
     elif args.command == 'prepare-promote':
