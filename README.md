@@ -1,0 +1,148 @@
+# 개인 Unity Codex 하네스
+
+## 사용자 호출
+
+원본 저장소는 [ReversePI78/UnityHarness](https://github.com/ReversePI78/UnityHarness)이다. 대상 Unity 프로젝트에서 Codex에 다음처럼 요청한다.
+
+> `https://github.com/ReversePI78/UnityHarness`의 원본을 가져와 README.md를 읽고 이 프로젝트에 하네스를 적용해줘.
+
+이미 내려받은 원본이 있다면 경로로 요청할 수도 있다.
+
+> `D:/Tools/CodexHarness`의 README.md를 읽고 이 프로젝트에 하네스를 적용해줘.
+
+전역 스킬·플러그인 등록은 필요 없다. 원본 폴더만 보관하는 것으로 프로젝트에 적용되지는 않는다. Codex가 이 안내를 읽고 아래 절차를 수행한다. 적용 시 Git 제외 질문과 중요한 정책 충돌 질문에 답하면 배치·병합·검사는 Codex와 스크립트가 처리한다. 매 호출에 답변이 필요하므로 무인 설치 명령이 아니다.
+
+## GitHub 원본을 가져올 때
+
+- Codex는 사용자 지정 저장소 URL과 기존 설치 정보의 원본 경로를 확인한다. 로컬 캐시가 없으면 프로젝트 밖의 사용자 선택 경로(예: D:/Tools/CodexHarness)에 `git clone --single-branch --branch main <저장소URL> <원본경로>`로 내려받고 이 README를 읽는다. 원본 저장소의 최상위가 이 폴더이며 CodexHarness 하위 폴더를 다시 만들지 않는다.
+- 원본 캐시가 있으면 그 원본의 관리 실행기로 갱신한다. 아래 예시의 변수는 실제 확인한 값이고 셸 문자열 조합 대신 인수로 전달한다.
+
+```powershell
+& (Join-Path $harnessRoot 'scripts/manage-harness.ps1') fetch --repository $repositoryUrl --destination $harnessRoot --branch main
+```
+
+- fetch는 원본의 실제 Git 루트·원격·브랜치를 확인하고 변경이 없는 캐시만 fast-forward한다. 원본에 로컬 변경·미푸시 커밋·원격과의 분기가 있으면 보존하고 조정이 필요하다고 보고한다. 이후 아래 설치 절차를 수행한다.
+- 비공개 원본의 읽기·게시에는 해당 저장소 권한이 있는 Git 인증이 필요하다. 실제 환경의 Git과 인증을 확인하고 필요한 로그인을 안내한다. 인증 값을 채팅·원본·설치 상태에 기록하지 않는다. 협업 계정과 저장소 소유 계정은 달라도 된다.
+
+`template/`에는 현재 개인 Unity 작업 정책, 스킬 6개, 훅 두 기능, 역할 4개, 개인 코딩 기준·예시·Unity 보호 기준·계획 기준과 기록 양식이 들어 있다. 프로젝트별 사실·작업 이력·개인 CONTEXT 데이터·검증 영수증은 포함하지 않는다. 현재 버전은 VERSION을 확인하며 원본 갱신 시 VERSION을 변경한다.
+
+## Codex가 따를 적용 절차
+
+### 1. 변경 전에 조사
+
+- 요청한 원본 폴더를 기준으로 파일을 찾는다. 이 폴더 이름이나 절대 경로를 고정하지 않는다. 현재 세션의 실제 실행 모드와 파일 권한을 따른다. Plan 모드이면 조사·계획만 수행한다.
+- `ProjectSettings/ProjectVersion.txt`, `Packages/manifest.json`으로 실제 Unity 루트를 확인한다. Git 루트와 다를 수 있다. 대상이 여러 개면 사용자에게 묻는다. 기존 AGENTS·문서·설정과 사용자 변경을 확인한다.
+- 현재 환경의 Python 3.12 이상과 PowerShell 7을 확인한다. 아래 실행기는 PATH·현재 사용자 Codex 번들을 찾는다. 부족하면 자동 설치하지 말고 조건을 보고한다.
+- 프로젝트와 원본 밖의 임시 폴더에 적용 계획을 저장한다. PowerShell에서 다음 예시의 `$harnessRoot`, `$unityRoot`, `$planPath`는 실제 확인한 경로로 설정한다. 이 예시의 경로는 사용자 입력을 셸 코드에 직접 삽입하지 않고 변수/인수 배열로 전달한다.
+
+```powershell
+& (Join-Path $harnessRoot 'scripts/setup-harness.ps1') inspect --project $unityRoot --plan $planPath
+```
+
+`inspect`는 대상 파일을 변경하지 않는다. 출력에는 파일별 create/update/unchanged/preserve/conflict와 Git 경로가 표시된다. 계획 JSON에는 예상 해시, 원본 내용, 준비된 변경 내용이 들어 있다. 콘솔에 전체 설정 내용을 출력하지 않는다.
+
+### 2. Git 선택을 매번 질문
+
+파일 변경 전 반드시 **“이 프로젝트의 개인 하네스를 Git에서 제외할까요?”**를 질문하고 예/아니요 답변을 기다린다. 이전 선택이나 계획 승인으로 이번 답변을 대신하지 않는다. 저장소가 없어도 선택은 확인하고 실제 제외 작업은 생략한다. 이 요청을 제외한 일반 대화로 설치를 시작하지 않는다.
+
+- 예: 적용 파일과 설치 상태 파일만 실제 저장소의 로컬 exclude에 등록한다.
+- 아니요: 이 설치 도구가 해당 Unity 프로젝트에 등록한 구역만 제거한다. 사용자 규칙·다른 프로젝트 구역은 유지한다.
+- 기존 규칙 때문에 계속 제외되는 파일이나 이미 추적되는 파일은 보고한다. 자동 Git 초기화·추적 해제·공유 .gitignore 변경·커밋·푸시는 하지 않는다.
+
+### 3. 기존 구성을 보존하며 병합
+
+- conflict 파일의 기존 내용과 템플릿을 읽고 합칠 수 있는 부분을 병합한다. 중요한 정책 충돌만 사용자에게 선택을 묻는다. 모델·추론·권한·MCP·서버·알림 설정을 무관하게 바꾸지 않는다.
+- 기존 AGENTS에는 필요한 문서 조회·공통 정책·역할·훅 연결을 합친다. 프로젝트 정책·컨벤션을 우선하며 다른 프로젝트의 팀 정책으로 표현하지 않는다.
+- TOML은 기존 항목·주석을 보존하며 키 중복을 피한다. config의 developer_instructions와 에이전트 설정을 비교한다. 같은 이름의 역할 정책이 충돌하면 질문한다.
+- hooks.json은 기존 이벤트·핸들러를 보존한다. 같은 훅이 전역·상위 프로젝트·플러그인에도 있는지 가능한 범위에서 확인하고 중복 등록하지 않는다. 실제 동등성을 판단하기 어려우면 질문한다. 훅 신뢰를 우회하지 않는다.
+- 기존 PROJECT/HANDOFF는 보존하고 템플릿의 harness:facts/status 블록을 필요한 위치에 합친다. 이 블록은 기본 사실·설치 상태만 도구가 갱신하며 사용자 서술은 블록 밖에 둔다. 직접 패키지는 선언 정보이지 설치 성공이 아니다. COMMANDS의 기존 내용은 유지한다.
+- 기존 문서 경로가 다르면 적용본 지침의 참조를 실제 자료에 맞춘다. 단순 경로 차이는 질문 대신 확인해 반영하고 의미·정책 충돌만 질문한다. 템플릿 밖 파일 수정이 필요하면 사용자 변경을 보호하고 승인된 적용 범위인지 판단한다. 설치 도구의 경로 제한을 우회하지 않는다.
+- 준비한 병합본은 프로젝트 밖의 임시 파일에 저장한 뒤 resolve로 계획에 넣는다. 전역/프로젝트 파일을 직접 덮어쓴 뒤 inspect를 다시 하는 방식으로 백업을 회피하지 않는다.
+
+```powershell
+& (Join-Path $harnessRoot 'scripts/setup-harness.ps1') resolve --plan $planPath --file '.codex/config.toml' --content-file $mergedFile
+```
+
+겹치지 않는 이전 원본 대비 변경은 스크립트가 병합한다. 정책 충돌·최초 기존 파일 차이는 Codex가 판단한다. 전체 준비된 변경과 사용자 선택의 일관성을 확인하고 모든 conflict를 해소한 뒤 적용한다. 불필요한 파일 정리·삭제는 하지 않는다.
+
+### 4. 적용과 검사
+
+사용자가 답한 선택을 그대로 yes/no로 전달한다. 아래 yes는 예시이며 기본값이 아니다.
+
+```powershell
+& (Join-Path $harnessRoot 'scripts/setup-harness.ps1') apply --project $unityRoot --plan $planPath --git-exclude yes
+```
+
+- 스크립트는 준비된 대상·원본·버전·원본 Git 정보·프로젝트 기본 사실·파일 해시·Git 경로가 그대로인지 확인한다. 바뀌면 재조사한다. 중요한 정책 선택은 이전 답변의 적용 범위를 유지하고 변경된 선택만 확인한다. Git 답변은 같은 적용 작업의 재시도에서 반복 질문하지 않되 새 호출에는 다시 묻는다.
+- 설치 상태에는 원본 경로·저장소·브랜치·확인한 커밋·dirty 여부와 파일별 실제 설치 내용의 기준을 남긴다. dirty 원본의 커밋은 수정 전 커밋이며 게시된 내용과 같다고 주장하지 않는다. 이 정보는 프로젝트 로컬 상태이며 원본 저장소에 올리지 않는다.
+- 기존 파일은 로컬 앱 데이터의 `CodexHarness/backups/<프로젝트 식별값>/<작업 ID>/`에 백업한다. 설치 정보는 적용 프로젝트의 `.codex/harness-install.json`에 기록한다. 기본 백업 위치에 쓰기 권한이 없으면 환경의 승인 절차를 따르거나 프로젝트·원본 밖의 허용된 백업 위치를 `--backup-root`로 명시한다. 권한 실패를 설치 성공으로 보고하지 않는다. 전역 모델·인증·MCP나 실행 훅 설정은 등록하지 않는다.
+- 배치 후 TOML·JSON 파싱과 하네스 구조 검사를 실행한다. 구조 검사 실패 시 이번 변경을 복구한다. 실행 중 타인이 바꾼 파일은 덮어 복구하지 않고 rollback_pending과 백업 위치를 보고한다. 강제 종료로 남은 apply.lock은 실행 중인 작업이 없는지 확인한 뒤 정리한다.
+- 결과의 tracked 파일은 제외로 숨겨지지 않는다. ignored 파일이 아니요 선택 후에도 남으면 사용자 규칙에 의한 제외 상태를 보고한다.
+- 기본 사실은 루트·Unity 버전 파일·manifest 직접 패키지·Assets 주요 폴더와 적용 상태만 기록한다. 게임 컴파일·Play·빌드·패키지 설치·상세 설계 조사는 실행하지 않는다.
+
+### 5. 활성화 확인과 보고
+
+추가·병합·보존·갱신한 내용, 검사 결과, Git 선택·실제 제외 상태와 백업 위치를 보고한다. 새 채팅을 실제 Unity 루트에서 시작해 로컬 스킬 6개·역할 4개·설정 레이어를 확인한다. 프로젝트 레이어가 신뢰되는지 확인하고 CLI에서는 `/hooks`로 현재 정의를 검토·신뢰한다. 앱에서 해당 기능을 제공하지 않으면 가능한 공식 UI/CLI 절차를 안내하고 미검증으로 보고한다. 새 세션·신뢰·도구 호출을 확인하기 전에는 활성화 완료라고 하지 않는다.
+
+## 갱신과 관리
+
+원본 template과 VERSION을 먼저 갱신하고 대상 프로젝트에서 같은 적용 요청을 한다. 매 호출 Git 선택을 다시 묻는다. 이전 원본과 현재 파일의 독립 변경은 병합하고 겹치는 변경은 질문·resolve로 처리한다. 프로젝트 기록·COMMANDS·원본에서 제거된 파일은 무조건 삭제하거나 초기화하지 않는다. 사용자 변경이 있는 파일을 버전만 보고 덮어쓰지 않는다.
+
+원본을 다른 PC에 옮기면 같은 상대 구조를 유지한다. 적용 프로젝트 자체를 다른 경로로 옮겨 설치 상태의 루트가 달라지면 기존 상태를 무조건 덮어쓰지 않는다. 기록 루트를 대조하고 설치 정보의 이전 여부를 별도로 확인한다. 개인 CONTEXT의 경로 해시 정책은 별개로 유지한다.
+
+Python 실행 파일은 CODEX_HARNESS_PYTHON, PATH, 현재 사용자 Codex 번들로 찾는다. PowerShell 7은 CODEX_HARNESS_POWERSHELL(또는 기존 CODEX_VERIFICATION_POWERSHELL), PATH, 현재 사용자 번들을 확인한다. 외부 라이브러리는 설치하지 않는다. Windows 이외 플랫폼은 이 배포본의 검증 대상이 아니다.
+
+## 하네스 개선 제안과 승인 후 게시
+
+적용본 지침과 self-update 스킬은 작업 중 근거 있는 컨벤션·지침·스킬·훅·역할·도구 개선을 먼저 제안하도록 연결되어 있다. 공통 원본과 GitHub 반영까지 포함한 구체적인 제안이 승인되면 프로젝트 수정·원본 병합·검증·연결된 원본 저장소의 커밋·푸시를 이어서 처리한다. 프로젝트별 기록과 인증 정보는 공통 원본에 올리지 않으며, 중요한 충돌이나 프로젝트 전용 여부가 불명확할 때만 질문한다.
+
+상세 절차는 [개선 안내](template/.agents/skills/self-update/references/harness-improvement.md)를 따른다. [원본 관리 도구](scripts/manage_harness.py)와 [PowerShell 실행기](scripts/manage-harness.ps1)는 준비된 범위만 처리한다. Codex가 의미·승인 범위·중요 충돌을 판단하고 도구가 해시 확인·백업·병합·검증·Git 게시를 처리한다. 최초 원격 연결은 별도 승인한 연결 작업으로 수행하고 연결 전에는 로컬 반영과 미게시 상태를 구분해 보고한다. 다른 프로젝트 갱신은 해당 프로젝트에서 적용 요청을 받았을 때 수행한다.
+
+## Codex의 역반영·게시 절차
+
+1. 공통 변경을 승인받기 전에 대상·근거·실행 조건을 설명한다. 기존 프로젝트에서 설치 상태가 없다면 수정 전에 `bind --project $unityRoot`로 현재 내용을 기준으로 기록한다. 기존 기준은 재연결로 덮어쓰지 않는다. 예전 설치 상태에 실제 설치 내용이 없으면 변경 전 검토한 기준을 마련하고, 이미 수정된 현재 파일을 과거 기준으로 만들지 않는다.
+2. 승인 후 프로젝트 변경·검증을 마치고 해당 파일만 아래 관리 도구로 준비한다. `$commonFiles`는 프로젝트 기준의 승인 파일 배열이며 새 버전은 현재 VERSION보다 높은 값이다. 상태·프로젝트 기록·COMMANDS·인증 파일의 역반영은 도구가 거부한다. 새 공통 파일은 Codex가 범용성과 인증 값 포함 여부를 검토한다.
+
+```powershell
+$manager = Join-Path $harnessRoot 'scripts/manage-harness.ps1'
+& $manager prepare-promote --project $unityRoot --files $commonFiles --version $newVersion --plan $promotionPlan
+& $manager resolve-promote --plan $promotionPlan --file $conflictFile --content-file $reviewedMerge
+& $manager apply-promote --plan $promotionPlan
+```
+
+resolve-promote는 conflict가 있을 때만 사용한다. 적용은 프로젝트 파일을 복사해 덮어쓰지 않고 기준 대비 변경을 원본에 병합한다. 실행 전 해시·상태·커밋을 다시 확인하고 백업한다. 검증 실패 시 이번 도구 변경만 복구하며 외부 변경은 보존하고 rollback_pending으로 보고한다.
+
+3. 원본 자체를 승인 범위에서 수정한 경우에는 역반영 단계 없이 관련 검증과 버전 갱신을 수행한다. `$sourceFiles`는 원본 기준의 승인 파일 배열(역반영 결과의 files와 별도로 승인한 연결 변경)이다. 게시 계획은 프로젝트와 원본 밖에 둔다.
+
+```powershell
+& $manager prepare-publish --files $sourceFiles --message $commitMessage --plan $publicationPlan
+& $manager publish --plan $publicationPlan
+```
+
+4. 게시 도구는 승인 목록 밖의 로컬 변경·기존 staging·기존 미푸시 커밋·원격 변경이 있으면 멈춘다. 검사 중 파일 변경도 확인하며 정확한 경로만 커밋하고 게시 커밋의 부모·변경 목록·내용을 확인한다. 템플릿 구조 검사를 수행하고 scripts 코드 변경에는 설치/관리 테스트, 훅 코드·등록 변경에는 기존 훅/이동성 테스트도 실행한다. docs만 바꾸면 관련 구조 검사를 수행한다.
+5. 푸시 실패 시 게시 계획에 이번 도구가 만든 정확한 커밋을 보존한다. 같은 `publish --plan`으로 그 커밋만 재시도하며, HEAD·원격이 바뀌었으면 확인한다. 강제 푸시·자동 stash/reset/clean을 하지 않는다. 사용자의 기존 staging이나 미푸시 커밋을 자동 처리하지 않는다.
+6. 완료 시 원본 버전·커밋·원격 게시 확인 결과와 남은 신뢰/새 세션 활성화 상태를 보고한다. GitHub 업로드 성공이 훅 신뢰나 다른 프로젝트 자동 갱신을 뜻하지 않는다.
+
+## 최초 연결
+
+사용자가 저장소 URL·접근 방식·최초 업로드까지 승인한 경우에만 원본에서 connect를 사용한다. `--username`, `--author-name`, `--author-email`은 필요할 때 사용자와 실제 환경에서 확인한 값으로 지정한다. Git 설정은 해당 원본 저장소에만 적용하며 인증 비밀값은 저장하지 않는다.
+
+```powershell
+& $manager connect --repository $repositoryUrl --branch main --username $gitUsername --author-name $authorName --author-email $authorEmail
+```
+
+원본 전용 [저장소 설정](harness-repository.json)의 URL·브랜치와 실제 origin의 읽기/쓰기 주소를 대조한다. 다른 원격·브랜치를 임의로 교체하지 않는다. 최초 게시에는 원본 패키지 파일만 명시적으로 선택하고 위 게시 절차를 사용한다. `.gitattributes`는 파일 바이트와 설치 해시가 Windows clone 사이에서도 유지되도록 Git의 자동 줄바꿈 정규화를 끈다.
+
+## 개발 검증
+
+설치 도구 테스트는 [test_setup_harness.py](scripts/test_setup_harness.py), 원본 관리 테스트는 [test_manage_harness.py](scripts/test_manage_harness.py), 기존 훅 테스트는 template의 verification 폴더에 있다. 관리 테스트의 원격은 임시 로컬 bare Git 저장소이며 실제 GitHub에 쓰지 않는다. fixture의 검증 결과 mock과 실제 Git 트랜잭션 테스트를 구분하며 배포 검증에서는 아래 구조·기존 훅 검사도 실제 실행한다. 구조 검사는 다음처럼 원본 템플릿에 실행할 수 있다.
+
+```powershell
+pwsh -NoProfile -File template/scripts/ai/check-harness.ps1 -ProjectRoot template
+```
+
+공식 지원 경로와 신뢰 근거: [스킬](https://learn.chatgpt.com/docs/build-skills), [훅](https://learn.chatgpt.com/docs/hooks), [서브에이전트](https://learn.chatgpt.com/docs/agent-configuration/subagents). 경로 호출·백업·선택별 Git 제외와 병합 절차는 이 개인 하네스의 적용 도구이다.
+
+## 기존 훅의 별도 확인 항목
+
+이 배포는 기존 검증 훅 로직을 보존한다. 부모·자식이 같은 cwd와 session_id를 쓰면서 서로 다른 turn_id를 전달하면 현재 상태 키와 새 작업 판정 때문에 부모 추적 상태가 교체될 가능성이 있다. 기존 테스트의 자식 세션 분리 조건만으로 이 실행 조건의 안전성을 입증하지 않는다. 실제 부모 영수증 승계가 필요하면 이 조건을 별도 확인하고, 토큰 불일치를 임의 통과 처리하지 않는다. 이 재사용/설치 작업에서는 해당 기존 훅 로직을 수정하지 않았다.

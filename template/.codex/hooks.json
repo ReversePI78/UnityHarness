@@ -1,0 +1,46 @@
+{
+  "description": "Project harness: change/evidence tracking and one-shot completion verification.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"from pathlib import Path; import runpy; d=Path.cwd(); p=next((r/'.codex/hooks/verification/verification.py' for r in (d,*d.parents) if (r/'.codex/hooks/verification/verification.py').is_file())); runpy.run_path(str(p),run_name='__main__')\"",
+            "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -Command \"& { $e=New-Object System.Text.UTF8Encoding($false); [Console]::InputEncoding=$e; [Console]::OutputEncoding=$e; $OutputEncoding=$e; $d=Get-Item -LiteralPath (Get-Location).Path; $p=$null; while ($null -ne $d) { $candidate=Join-Path $d.FullName '.codex/hooks/verification/launch.ps1'; if (Test-Path -LiteralPath $candidate -PathType Leaf) { $p=$candidate; break }; $d=$d.Parent }; $w=$env:CODEX_VERIFICATION_POWERSHELL; if (-not $w) { $c=Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($null -ne $c) { $w=$c.Source } else { $w=Join-Path $env:USERPROFILE '.cache/codex-runtimes/codex-primary-runtime/dependencies/native/powershell/pwsh.exe' } }; if (-not $p -or -not (Test-Path -LiteralPath $w -PathType Leaf)) { @{systemMessage='Verification harness requires its project launcher and installed PowerShell 7. No settings were changed.'} | ConvertTo-Json -Compress; exit 0 }; $reader=[IO.StreamReader]::new([Console]::OpenStandardInput(),$e); $payload=$reader.ReadToEnd(); $payload=[regex]::Replace($payload,'[^\\x00-\\x7F]',[System.Text.RegularExpressions.MatchEvaluator]{ param($m) ('\\u{0:x4}' -f [int][char]$m.Value) }); $payload | & $w -NoLogo -NoProfile -NonInteractive -File $p; exit $LASTEXITCODE }\"",
+            "timeout": 15,
+            "statusMessage": "Recording validation evidence"
+          }
+        ],
+        "matcher": "^(Bash|apply_patch|Edit|Write|mcp__.*)$"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"from pathlib import Path; import runpy; d=Path.cwd(); p=next((r/'.codex/hooks/verification/verification.py' for r in (d,*d.parents) if (r/'.codex/hooks/verification/verification.py').is_file())); runpy.run_path(str(p),run_name='__main__')\"",
+            "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -Command \"& { $e=New-Object System.Text.UTF8Encoding($false); [Console]::InputEncoding=$e; [Console]::OutputEncoding=$e; $OutputEncoding=$e; $d=Get-Item -LiteralPath (Get-Location).Path; $p=$null; while ($null -ne $d) { $candidate=Join-Path $d.FullName '.codex/hooks/verification/launch.ps1'; if (Test-Path -LiteralPath $candidate -PathType Leaf) { $p=$candidate; break }; $d=$d.Parent }; $w=$env:CODEX_VERIFICATION_POWERSHELL; if (-not $w) { $c=Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($null -ne $c) { $w=$c.Source } else { $w=Join-Path $env:USERPROFILE '.cache/codex-runtimes/codex-primary-runtime/dependencies/native/powershell/pwsh.exe' } }; if (-not $p -or -not (Test-Path -LiteralPath $w -PathType Leaf)) { @{systemMessage='Verification harness requires its project launcher and installed PowerShell 7. No settings were changed.'} | ConvertTo-Json -Compress; exit 0 }; $reader=[IO.StreamReader]::new([Console]::OpenStandardInput(),$e); $payload=$reader.ReadToEnd(); $payload=[regex]::Replace($payload,'[^\\x00-\\x7F]',[System.Text.RegularExpressions.MatchEvaluator]{ param($m) ('\\u{0:x4}' -f [int][char]$m.Value) }); $payload | & $w -NoLogo -NoProfile -NonInteractive -File $p; exit $LASTEXITCODE }\"",
+            "timeout": 15,
+            "statusMessage": "Recording validation evidence"
+          }
+        ],
+        "matcher": "^(Bash|apply_patch|Edit|Write|mcp__.*)$"
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"from pathlib import Path; import runpy; d=Path.cwd(); p=next((r/'.codex/hooks/verification/verification.py' for r in (d,*d.parents) if (r/'.codex/hooks/verification/verification.py').is_file())); runpy.run_path(str(p),run_name='__main__')\"",
+            "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -Command \"& { $e=New-Object System.Text.UTF8Encoding($false); [Console]::InputEncoding=$e; [Console]::OutputEncoding=$e; $OutputEncoding=$e; $d=Get-Item -LiteralPath (Get-Location).Path; $p=$null; while ($null -ne $d) { $candidate=Join-Path $d.FullName '.codex/hooks/verification/launch.ps1'; if (Test-Path -LiteralPath $candidate -PathType Leaf) { $p=$candidate; break }; $d=$d.Parent }; $w=$env:CODEX_VERIFICATION_POWERSHELL; if (-not $w) { $c=Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($null -ne $c) { $w=$c.Source } else { $w=Join-Path $env:USERPROFILE '.cache/codex-runtimes/codex-primary-runtime/dependencies/native/powershell/pwsh.exe' } }; if (-not $p -or -not (Test-Path -LiteralPath $w -PathType Leaf)) { @{systemMessage='Verification harness requires its project launcher and installed PowerShell 7. No settings were changed.'} | ConvertTo-Json -Compress; exit 0 }; $reader=[IO.StreamReader]::new([Console]::OpenStandardInput(),$e); $payload=$reader.ReadToEnd(); $payload=[regex]::Replace($payload,'[^\\x00-\\x7F]',[System.Text.RegularExpressions.MatchEvaluator]{ param($m) ('\\u{0:x4}' -f [int][char]$m.Value) }); $payload | & $w -NoLogo -NoProfile -NonInteractive -File $p; exit $LASTEXITCODE }\"",
+            "timeout": 15,
+            "statusMessage": "Checking final validation"
+          }
+        ]
+      }
+    ]
+  }
+}

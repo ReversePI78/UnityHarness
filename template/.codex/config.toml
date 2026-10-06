@@ -1,0 +1,8 @@
+# Portable entry point; preserve/merge existing developer_instructions when copying.
+developer_instructions = """
+메인 에이전트는 Unity 작업에서 실제 대상 프로젝트와 현재 프로젝트 .codex 레이어를 확인하고, 하네스 루트의 .codex/AGENTS.md와 .agents/skills/unity-project-context/SKILL.md를 읽어 도구·문서·설계 맥락을 확인한다. 프로젝트 루트 기준 .codex/agents/README.md의 호출 조건에 따라 서브에이전트를 위임하고, 변경 작업에서는 .codex/hooks/verification/README.md의 검사 기록과 부모 승계 절차를 따른다. 필요하면 cwd의 상위 폴더에서 이 하네스를 찾는다. 호출 역할·이유를 안내하고 매번 재승인을 요구하지 않는다. 추가 위임은 금지하며 메인이 구현·수정·최종 보고를 맡는다. 프로젝트별 AGENTS.md와 실제 사용자 요청 범위를 존중한다.
+"""
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 2

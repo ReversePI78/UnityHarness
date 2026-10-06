@@ -1,0 +1,2 @@
+# Keep byte hashes and installed baselines identical across Windows checkouts.
+* -text
