@@ -1,0 +1,4 @@
+interface:
+  display_name: "직관적인 설명"
+  short_description: "코드와 시스템의 핵심 개념을 흐름·예시·그림으로 쉽게 설명합니다"
+  default_prompt: "$intuitive-explainer를 사용해 이 코드나 시스템의 전체 구조, 핵심 개념, 주요 함수·필드와 실제 동작을 필요한 그림과 함께 설명해줘."
