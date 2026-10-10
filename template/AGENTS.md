@@ -42,6 +42,7 @@
 | 컴파일·테스트·빌드 방법 확인 | `docs/ai/COMMANDS.md` |
 | 여러 단계의 작업 계획이 필요할 때 | `docs/ai/PLANS.md`, 해당 작업의 `docs/ai/plans/` 기록 |
 | 버그 원인 조사·수정 | `.agents/skills/bug-fix/SKILL.md` |
+| C# 리팩토링·코드 정리·구조 개선 | `.agents/skills/csharp-refactor/SKILL.md` |
 | 코드·변경 리뷰 | `.agents/skills/code-review/SKILL.md` |
 | 구현·수정 후 검증·Unity 실행 확인 | `.agents/skills/unity-validation/SKILL.md` |
 | Git 상태 확인·요청받은 커밋·브랜치·PR·푸시 | `.agents/skills/git-workflow/SKILL.md` |
