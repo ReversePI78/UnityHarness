@@ -10,7 +10,8 @@
 
 - 플레이어에 포함되는 코드에 `UnityEditor`·Editor API·Editor 또는 Tests 어셈블리 의존이 남지 않도록 한다.
 - Editor 전용 코드와 관련 `using`·필드·타입·호출부는 `#if UNITY_EDITOR` 등 적절한 조건부 컴파일 또는 Editor 전용 영역으로 분리한다. 기존 폴더·어셈블리의 실제 컴파일 구성을 확인하며 폴더 이름만으로 분리됐다고 단정하지 않는다.
-- 런타임에서 필요한 오류 처리·보고는 유지한다. 이 기준을 적용하기 위해 새 asmdef·폴더 구조를 자동으로 만들거나 기존 코드를 광역 이동하지 않는다.
+- 개발용 디버깅·진단 로그(Debug.Log·Debug.LogWarning·Debug.LogError 등), 진단 전용 계산·보조 멤버·호출부는 모두 `#if UNITY_EDITOR`로 감싼다. Inspector 연결·계층·필수 참조 오류 진단도 포함하며 Development Build에서도 실행하지 않는다. 상세 기준은 [주석·오류·로그](CODING_CONVENTIONS.md#주석오류로그)를 따른다.
+- 런타임 안전 검사와 실패 처리(null·계약·유효성 검사, 비활성화·return·정리·필요한 예외 처리)는 가드 밖에 유지한다. 진단 로그와 안전 처리가 한 분기에 있으면 로그만 분리해 가드한다. 이 기준을 적용하기 위해 새 asmdef·폴더 구조를 자동으로 만들거나 기존 코드를 광역 이동하지 않는다.
 
 조건부 컴파일 기능의 근거: [Unity 6.3 조건부 컴파일](https://docs.unity3d.com/6000.3/Documentation/Manual/platform-dependent-compilation.html). 위 적용 범위는 개인 작업 기준이다.
 

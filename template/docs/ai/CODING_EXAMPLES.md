@@ -101,7 +101,7 @@ targetTransform.localScale = scale;
 
 ### 에디터 전용 디버깅 예시
 
-아래 보조 메서드는 위 클래스 본문에 넣는 형식 예시다. 런타임의 필수 처리를 포함하지 않는다.
+개발용 디버깅·진단은 로그 수준과 관계없이 모두 `#if UNITY_EDITOR`로 감싸며 Development Build에도 포함하지 않는다. 아래 보조 메서드는 위 클래스 본문에 넣는 형식 예시이며 런타임의 필수 처리를 포함하지 않는다.
 
 ```csharp
 #if UNITY_EDITOR
@@ -299,20 +299,24 @@ public sealed class ActivationCallerExample : MonoBehaviour
         target = null;
         if (targetComponent == null)
         {
+#if UNITY_EDITOR
             Debug.LogError($"[{nameof(ActivationCallerExample)}] 필수 참조 {nameof(targetComponent)}가 연결되지 않았습니다.", this);
+#endif
             return;
         }
 
         target = targetComponent as IActivatableExample;
+#if UNITY_EDITOR
         if (target == null)
         {
             Debug.LogError($"[{nameof(ActivationCallerExample)}] 대상 컴포넌트가 IActivatableExample을 구현하지 않았습니다.", this);
         }
+#endif
     }
 }
 ```
 
 런타임 대상 변경은 예시의 `SetTarget`을 통해 처리한다. 잘못된 연결로 변경되면 이전 인터페이스 캐시를 재사용하지 않으며, 대상이 파괴되면 원본 컴포넌트의 유효성 검사로 호출을 중단한다. 실제 프로젝트에서 Inspector의 Play 중 변경 등 다른 변경 경로를 허용할 경우 그 경로에서도 캐시를 갱신해야 한다.
-예시의 필수 연결 오류 보고는 플레이어에서도 필요한 검증이므로 에디터 전용 가드로 감싸지 않았다. 컴포넌트 탐색·인터페이스 변환은 반복 호출 메서드에서 수행하지 않는다.
+예시의 필수 연결·계약 오류 진단 로그도 에디터 전용 가드로 감쌌다. 캐시 초기화·null 검사·인터페이스 변환·return은 가드 밖에 두어 빌드에서도 잘못된 대상을 호출하지 않도록 한다. 로그 메시지 생성도 빌드에서 제외된다. 컴포넌트 탐색·인터페이스 변환은 반복 호출 메서드에서 수행하지 않는다.
 
 문서와 연결 구조의 검증은 상속 깊이의 자동 판정, 실제 Unity 컴파일·실행 또는 향후 Codex의 작성 행동 검증을 대신하지 않는다.
