@@ -60,10 +60,11 @@
 | 클래스·struct·enum·ScriptableObject 타입 | `PascalCase` | `PlayerController`, `PlayerState`, `PlayerSettings` |
 | 인터페이스 | `I` + `PascalCase` | `IMovable` |
 | 메서드·프로퍼티·enum 항목 | `PascalCase` | `Move`, `MoveSpeed`, `Idle` |
-| 일반 필드·지역 변수·매개변수 | 접두사 없는 `camelCase` | `moveSpeed`, `targetTransform`. backing field·private·protected·SerializeField·static·readonly 필드도 동일 |
+| 일반 필드·지역 변수·매개변수 | 접두사 없는 `camelCase` | `moveSpeed`, `targetTransform`. 일반 필드의 접근 수준·static·readonly 여부와 무관하게 적용. 델리게이트 멤버는 아래 별도 규칙 적용 |
 | `const` 상수 | `c_` + `camelCase` | `c_maxPlayerCount`. `c_`는 const에만 적용 |
 | bool 이름 | 자연스러우면 `is`, `has`, `can`, `should` 등 사용 | `enabled`처럼 뜻이 명확한 이름도 허용. 필드 `isGrounded`, 프로퍼티 `IsGrounded` |
-| 이벤트 | `On` 없는 `PascalCase` | `Damaged`, `TargetChanged` |
+| 델리게이트 멤버·이벤트 | 기본은 `public event`, 이름은 `D_` + `PascalCase` | `Action`·`Func`·사용자 정의 delegate 타입에 적용. `D_Damaged`, `D_TargetChanged` |
+| 내부 전용 델리게이트 멤버 | 반드시 내부에서만 사용해야 하는 경우에만 `private` 또는 `protected`, 이름은 `d_` + `camelCase` | `d_completed`, `d_getHealth`. 편의상 내부용으로 제한하지 않고 실제 내부 전용 필요에 근거 |
 | 이벤트 처리 메서드 | 역할을 구분하는 이름 | `HandleDamaged`, `HandleTargetChanged` |
 
 ## 코드 형식과 줄바꿈
@@ -92,7 +93,7 @@
 | 폴더 생성·이동 | 없는 폴더는 실제 코드 추가 시 생성 | 문서만으로 빈 폴더 생성·기존 코드 이동 금지 |
 | 멤버 배치 | 상수 → Inspector 필드 → 내부 필드 → 프로퍼티·이벤트 → Unity 생명주기 → 일반 메서드 | 배치 순서를 맞추려고 사용하지 않는 생명주기를 빈 본문으로 추가하지 않음 |
 | 접근 제한자 | 문법상 가능한 곳에 명시 | 일반 컴포넌트 생명주기는 `private void Awake()` 등. 상속용은 상속 기준 적용 |
-| 공개 범위 | 문법·계약과 실제 사용처에 필요한 최소 범위 | 편의를 위한 불필요한 public 공개 금지. Inspector·자식 접근·외부 읽기/쓰기는 관련 기준도 적용. 모든 필드에 프로퍼티를 만들지 않음 |
+| 공개 범위 | 문법·계약과 실제 사용처에 필요한 최소 범위 | 직접 선언한 델리게이트 멤버는 별도의 public event 기본 규칙을 우선 적용. 그 외는 편의를 위한 불필요한 public 공개 금지. Inspector·자식 접근·외부 읽기/쓰기는 관련 기준도 적용. 모든 필드에 프로퍼티를 만들지 않음 |
 
 아래 위치는 Unity 프로젝트 루트 기준의 새 코드 배치 기준이다. 2026-10-06 확인 시 `Assets/Scripts/`는 없었다.
 
@@ -120,7 +121,7 @@
 | 클래스 상속 | 명확한 is-a 관계와 실제 공통 상태·구현 공유 필요가 있을 때 사용 | 단순 코드 재사용만을 목적으로 계층을 추가하지 않음 |
 | 부모 클래스 | 부모 자체가 완성된 유효한 객체면 일반 클래스 | 자식 구현이 있어야 의미가 있으면 `abstract` |
 | 확장 지점 | 실제 변경 필요가 있는 지점만 `virtual` | 반드시 자식이 구현해야 하면 `abstract` |
-| 자식이 사용하는 상태 | camelCase의 `protected` 필드 허용 | 검증·이벤트가 필요한 변경은 프로퍼티·메서드로 관리 |
+| 자식이 사용하는 상태 | camelCase의 `protected` 필드 허용 | 검증·이벤트가 필요한 변경은 프로퍼티·메서드로 관리. 내부 전용 델리게이트 멤버는 d_ 명명 규칙 적용 |
 | 상속용 생명주기 | 확장이 필요한 메서드만 `protected virtual`, 자식은 `override` | 부모의 필수 초기화·등록·정리는 명시적인 `base` 호출로 유지. 순서는 실제 의존성과 수명에 맞춤 |
 | 일반 컴포넌트 | 생명주기·확장 메서드를 상속 예상만으로 만들지 않음 | 실제 상속이 필요할 때 상속 기준 적용 |
 | 구체 클래스 | 상속 계획이 없으면 `sealed`를 기본으로 사용 | 상속을 위해 설계한 클래스는 열어둠 |
@@ -203,11 +204,13 @@ setter 권한과 컬렉션 내용 변경 권한은 별개다. getter만 있어�
 
 | 항목 | 기본 규칙 | 적용 조건·예외 |
 |---|---|---|
-| 외부 C# 알림 | `event`로 선언해 외부 코드는 구독·해제만 수행 | 단순 알림은 `Action`·`Action<T>` 계열이 기본. 필요한 custom delegate·기존 API 계약 허용 |
-| 이름 | 이벤트는 On 없는 PascalCase, 처리 메서드는 역할 구분 | `Damaged`, `HandleDamaged` |
+| 델리게이트 멤버의 기본 공개 | `Action`·`Func`·사용자 정의 delegate 타입 멤버는 기본적으로 `public event`로 선언 | 외부에서는 구독·해제만 수행. 반드시 내부 전용이어야 할 때만 `private`·`protected`로 제한 |
+| 이름 | 공개 이벤트는 `D_` + `PascalCase`, 내부 전용 델리게이트는 `d_` + `camelCase` | `D_Damaged`, `d_completed`. 구독 처리 메서드는 `HandleDamaged`처럼 역할을 구분하며 D_/d_를 붙이지 않음 |
 | 부모 이벤트 발행 | 자식은 부모가 제공하는 발행 메서드 이용 | 부모에 선언된 이벤트를 자식이 직접 호출할 수 있다고 가정하지 않음 |
 | 구독 수명 | 활성 기간·객체 생존 기간에 맞춰 등록·해제 대응 | 활성 기간이면 OnEnable·OnDisable. 기능 수명에 맞는 다른 짝도 허용 |
 | 중복 구독 | 동일 처리가 여러 번 실행되지 않게 관리 | 반복 초기화·재활성화·대상 교체 시 확인 |
+
+이 규칙은 직접 선언하는 델리게이트 멤버에 적용한다. 메서드 매개변수·지역 변수·delegate 타입 선언 이름이나 Unity/외부 API가 정한 이름을 public event로 바꾸는 규칙은 아니다. 기존 코드의 공개 계약·구독부를 일괄 변경하지 않으며, 요청받은 코드 변경 범위에서 관련 사용처를 함께 확인한다. 예시: [델리게이트 공개 범위와 이름](CODING_EXAMPLES.md#델리게이트-공개-범위와-이름).
 
 ### 반복 참조 캐싱
 

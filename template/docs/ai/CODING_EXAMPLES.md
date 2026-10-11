@@ -6,6 +6,7 @@
 
 - [대표 코드 예시](#대표-코드-예시)
 - [메서드 내부의 지역 캐싱](#메서드-내부의-지역-캐싱)
+- [델리게이트 공개 범위와 이름](#델리게이트-공개-범위와-이름)
 - [에디터 전용 디버깅](#에디터-전용-디버깅-예시)
 - [상속·제한된 setter](#상속제한된-setter-예시)
 - [컬렉션 공개](#컬렉션-공개-예시)
@@ -34,7 +35,7 @@ public sealed class TargetFacingExample : MonoBehaviour
 
     /// <summary>현재 선택 대상을 외부에 읽기 전용으로 제공합니다. 교체는 SetTarget으로 처리합니다.</summary>
     public GameObject Target => target;
-    public event Action TargetChanged;
+    public event Action D_TargetChanged;
 
     /// <summary>여러 프레임에서 사용할 자기 참조와 대상 참조를 초기화합니다.</summary>
     private void Awake()
@@ -71,7 +72,7 @@ public sealed class TargetFacingExample : MonoBehaviour
 
         this.target = target;
         RefreshTargetCache();
-        TargetChanged?.Invoke();
+        D_TargetChanged?.Invoke();
     }
 
     /// <summary>선택 대상의 현재 Transform을 보관하거나 참조를 비웁니다.</summary>
@@ -81,6 +82,26 @@ public sealed class TargetFacingExample : MonoBehaviour
     }
 }
 ```
+
+### 델리게이트 공개 범위와 이름
+
+직접 선언하는 델리게이트 멤버는 기본적으로 public event와 D_ 접두사를 사용한다. Action·Func·사용자 정의 delegate 타입 모두 해당한다.
+
+```csharp
+public event Action D_Damaged;
+public event Func<int> D_HealthRequested;
+```
+
+외부 구독은 D_Damaged += HandleDamaged처럼 사용하고 발행은 선언한 타입 안에서 수행한다. Func의 반환값이 필요한 경우 구독 수·반환 결과 사용 방식을 해당 기능의 계약으로 정한다.
+
+반드시 내부에서만 사용해야 하는 콜백 저장 멤버만 접근을 제한하고 d_ 접두사를 사용한다.
+
+```csharp
+private Action d_completed;
+protected Func<int> d_getHealth;
+```
+
+내부 전용 예시는 선언 형식이며 이러한 멤버를 모든 클래스에 추가하라는 뜻은 아니다. 공개 이름의 접두사 뒤에는 PascalCase, 내부 이름의 접두사 뒤에는 camelCase를 사용한다. 일반 값 필드와 구독 처리 메서드는 기존 명명 규칙을 유지한다.
 
 ### 메서드 내부의 지역 캐싱
 
