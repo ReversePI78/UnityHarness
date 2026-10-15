@@ -1,0 +1,4 @@
+interface:
+  display_name: "모듈러 맵 조립"
+  short_description: "샘플 씬과 기존 프리팹을 기준으로 모듈러 맵을 조립하고 확인합니다"
+  default_prompt: "$assemble-modular-map을 사용해 임포트한 모듈러 에셋의 샘플 씬을 기준으로, 요청한 구조의 맵을 조립해줘."
