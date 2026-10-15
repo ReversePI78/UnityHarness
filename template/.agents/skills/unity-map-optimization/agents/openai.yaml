@@ -1,0 +1,4 @@
+interface:
+  display_name: "Unity Map Optimization"
+  short_description: "측정 근거로 Unity 3D 맵을 진단하고 최적화 전후를 검증"
+  default_prompt: "$unity-map-optimization을 사용해 현재 맵의 성능을 진단하고, 요청한 변경 범위에서 최적화 전후를 비교해줘."

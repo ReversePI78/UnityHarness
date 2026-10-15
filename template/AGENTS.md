@@ -36,6 +36,7 @@
 | 이전 작업 재개·인수인계 확인 | `docs/ai/HANDOFF.md`, 해당 작업의 `docs/ai/plans/` 기록 |
 | 프로젝트 구조·시스템 이해 | `docs/ai/PROJECT.md` |
 | 사용자 요청에 따른 코드·시스템·개념 설명 | `.agents/skills/intuitive-explainer/SKILL.md` |
+| Unity 3D 맵 성능 진단·최적화·전후 비교 | `.agents/skills/unity-map-optimization/SKILL.md` |
 | 샘플 씬을 기준으로 모듈러 프리팹을 조합해 맵 제작 | `.agents/skills/assemble-modular-map/SKILL.md` |
 | 코드 작성·수정·리뷰의 컨벤션 확인 | `docs/ai/CODING_CONVENTIONS.md` |
 | 컨벤션의 코드 형식·적용 예시가 필요할 때 | `docs/ai/CODING_EXAMPLES.md`의 관련 절만 확인 |
