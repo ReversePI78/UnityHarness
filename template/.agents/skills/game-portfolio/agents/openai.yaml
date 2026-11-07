@@ -1,0 +1,4 @@
+interface:
+  display_name: "게임 개발 포트폴리오 정리"
+  short_description: "실제 구현을 근거로 게임 개발 포트폴리오의 주요 구현 내용을 정리함"
+  default_prompt: "$game-portfolio로 이 프로젝트의 주요 구현 내용 초안을 작성해줘."
