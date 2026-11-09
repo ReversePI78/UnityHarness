@@ -71,6 +71,47 @@ class ManagementTests(unittest.TestCase):
         next_version = '.'.join(version[:2]+[str(int(version[2])+1)])
         return m.prepare_promote(self.project, [rel], next_version, self.plan)
 
+    def test_claude_distribution_allowed_but_private_configuration_rejected(self):
+        for rel in ('template/CLAUDE.md', 'template/.claude/.sync-claude.json',
+                    'template/.claude/settings.local.json', 'template/.claude/agents/unity_explorer.md',
+                    'template/.claude/hooks/run-verification.sh'):
+            self.assertTrue(m.publish_path(rel), rel)
+        for rel in ('.claude/settings.local.json', '.claude/.sync-claude.json', '.claude/agents/unity_explorer.md'):
+            self.assertFalse(m.common_path(rel), rel)
+        for rel in ('template/.claude/memory/user.md', 'template/.claude/.credentials.json',
+                    'template/.claude/skills/bug-fix/auth.json', 'template/.claude/agents/sessions/private.md',
+                    'template/.claude/skills/bug-fix/unmanaged.md'):
+            self.assertFalse(m.publish_path(rel), rel)
+        settings = self.package/'template/.claude/settings.local.json'
+        data = json.loads(settings.read_text(encoding='utf-8'))
+        data['env'] = {'PRIVATE_VALUE': 'fixture'}
+        settings.write_text(json.dumps(data), encoding='utf-8')
+        self.assertFalse(m.publish_path('template/.claude/settings.local.json'))
+
+    def test_skill_promotion_regenerates_claude_in_same_transaction(self):
+        rel = '.agents/skills/bug-fix/SKILL.md'
+        self.edit(self.project, rel, '\n공통 스킬 개선\n')
+        self.promotion(rel)
+        result = m.apply_promotion(self.plan, self.backup)
+        derived = self.package/'template/.claude/skills/bug-fix/SKILL.md'
+        self.assertIn('공통 스킬 개선', derived.read_text(encoding='utf-8'))
+        self.assertIn('template/.claude/.sync-claude.json', result['files'])
+        sync = subprocess.run([h.find_pwsh(), '-NoProfile', '-File', str(self.package/'template/scripts/ai/sync-claude.ps1'), '-Check'],
+                              capture_output=True, text=True, encoding='utf-8')
+        self.assertEqual(0, sync.returncode, sync.stdout+sync.stderr)
+
+    def test_failed_skill_promotion_restores_generated_files_and_manifest(self):
+        rel = '.agents/skills/bug-fix/SKILL.md'
+        self.edit(self.project, rel, '\n실패 시 복원할 변경\n')
+        self.promotion(rel)
+        paths = [self.package/'template'/rel, self.package/'template/.claude/skills/bug-fix/SKILL.md',
+                 self.package/'template/.claude/.sync-claude.json', self.package/'VERSION']
+        before = {p: p.read_bytes() for p in paths}
+        with patch.object(m, 'validate_source', side_effect=ValueError('fixture validation failure')):
+            with self.assertRaisesRegex(RuntimeError, r'rollback_pending=\[\]'):
+                m.apply_promotion(self.plan, self.backup)
+        self.assertEqual(before, {p: p.read_bytes() for p in paths})
+
     def test_source_binding_preserves_every_existing_project_file(self):
         before = {p.relative_to(self.project).as_posix():p.read_bytes() for p in self.project.rglob('*') if p.is_file()}
         m.bind(self.project, self.backup)
@@ -195,11 +236,18 @@ class ManagementTests(unittest.TestCase):
         self.assertEqual(original, target.read_bytes())
 
     def test_hooks_registration_selects_existing_hook_tests(self):
-        with patch.object(h, 'verify', return_value='structure'), patch.object(m.subprocess, 'run') as execute:
-            execute.return_value.returncode = 0
-            REAL_VALIDATE_SOURCE(['template/.codex/hooks.json'])
-            scripts = [Path(call.args[0][1]).name for call in execute.call_args_list]
-            self.assertEqual(['test_verification.py', 'test_portability.py'], scripts)
+        for changed in ('template/.codex/hooks.json', 'template/.codex/hooks/verification/verification.py',
+                        'template/.claude/settings.local.json'):
+            with self.subTest(changed=changed), patch.object(h, 'verify', return_value='structure'), \
+                    patch.object(h, 'find_pwsh', return_value='fixture-pwsh'), patch.object(m.subprocess, 'run') as execute:
+                execute.return_value.returncode = 0
+                execute.return_value.stdout = 'fixture output'
+                execute.return_value.stderr = ''
+                REAL_VALIDATE_SOURCE([changed])
+                commands = [call.args[0] for call in execute.call_args_list]
+                scripts = [Path(command[1]).name for command in commands if command[1].endswith('.py')]
+                self.assertEqual(['test_verification.py', 'test_portability.py', 'test_claude_harness.py'], scripts)
+                self.assertTrue(any('-Check' in command and any('sync-claude.ps1' in part for part in command) for command in commands))
 
     def test_authentication_and_runtime_files_cannot_be_published(self):
         for rel in ('template/.codex/auth.json', 'template/.codex/sessions/session.json', 'template/.agents/skills/test/.env', 'scripts/secrets.pem'):

@@ -1,8 +1,8 @@
-# 개인 Unity Codex 하네스
+# 개인 Unity Codex·Claude 하네스
 
 ## 사용자 호출
 
-원본 저장소는 [ReversePI78/UnityHarness](https://github.com/ReversePI78/UnityHarness)이다. 대상 Unity 프로젝트에서 Codex에 다음처럼 요청한다.
+원본 저장소는 [ReversePI78/UnityHarness](https://github.com/ReversePI78/UnityHarness)이다. 대상 Unity 프로젝트에서 Codex 또는 Claude Code에 다음처럼 요청한다.
 
 > `https://github.com/ReversePI78/UnityHarness`의 원본을 가져와 README.md를 읽고 이 프로젝트에 하네스를 적용해줘.
 
@@ -31,12 +31,21 @@
 
 공통 하네스 원본을 변경할 때마다 VERSION을 갱신하고, 이 절의 맨 위에 변경 날짜(YYYY-MM-DD), 버전, 주요 변경 내용을 기록한다. 변경 파일과 업데이트 내역은 같은 커밋으로 게시한다.
 
+### 2026-11-09 (1.2.0)
+
+- Claude Code 지침·스킬 11개·보조 역할 4개·검증 훅을 Codex와 함께 배포한다.
+- Claude 생성본 동기화 스크립트와 상태 목록을 설치·갱신·백업·로컬 Git 제외 대상에 포함했다.
+- Claude 구조 검사와 성공/실패·부모 영수증 승계 재현 검사를 추가하고 원본 게시 검사에 연결했다.
+- 개인 Claude 설정의 통째 역반영을 막고 배포 설정에 공통 훅만 허용한다. MCP 등록·인증·프로젝트 기록은 원본에 포함하지 않는다.
+
 ### 2026-11-07 (1.1.10)
 
 - 전역 `game-portfolio` 스킬의 작성·검토 지침, Codex 표시 설정, Tunic 사례를 배포 템플릿에 추가했다.
 - 공통 하네스를 갱신할 때마다 README에 날짜와 변경 내용을 남기는 절차를 추가했다.
 
 ## Codex가 따를 적용 절차
+
+Claude에서도 같은 설치 도구와 아래 변경 보호·Git 선택 절차를 따른다. Claude 전용 대응과 활성화는 [Claude 안내](template/CLAUDE.md)를 참고한다.
 
 ### 1. 변경 전에 조사
 
@@ -65,6 +74,7 @@
 - 기존 AGENTS에는 필요한 문서 조회·공통 정책·역할·훅 연결을 합친다. 프로젝트 정책·컨벤션을 우선하며 다른 프로젝트의 팀 정책으로 표현하지 않는다.
 - TOML은 기존 항목·주석을 보존하며 키 중복을 피한다. config의 developer_instructions와 에이전트 설정을 비교한다. 같은 이름의 역할 정책이 충돌하면 질문한다.
 - hooks.json은 기존 이벤트·핸들러를 보존한다. 같은 훅이 전역·상위 프로젝트·플러그인에도 있는지 가능한 범위에서 확인하고 중복 등록하지 않는다. 실제 동등성을 판단하기 어려우면 질문한다. 훅 신뢰를 우회하지 않는다.
+- `CLAUDE.md`와 `.claude/settings.local.json`이 이미 있으면 공통 지침 가져오기와 이 하네스의 훅만 병합한다. 기존 권한·환경 변수·다른 훅은 보존한다. 최초 다른 설정은 conflict로 표시하며 검토한 JSON을 resolve에 넣는다. 사용자 설정 전체를 공통 원본으로 복사하지 않는다.
 - 기존 PROJECT/HANDOFF는 보존하고 템플릿의 harness:facts/status 블록을 필요한 위치에 합친다. 이 블록은 기본 사실·설치 상태만 도구가 갱신하며 사용자 서술은 블록 밖에 둔다. 직접 패키지는 선언 정보이지 설치 성공이 아니다. COMMANDS의 기존 내용은 유지한다.
 - 기존 문서 경로가 다르면 적용본 지침의 참조를 실제 자료에 맞춘다. 단순 경로 차이는 질문 대신 확인해 반영하고 의미·정책 충돌만 질문한다. 템플릿 밖 파일 수정이 필요하면 사용자 변경을 보호하고 승인된 적용 범위인지 판단한다. 설치 도구의 경로 제한을 우회하지 않는다.
 - 준비한 병합본은 프로젝트 밖의 임시 파일에 저장한 뒤 resolve로 계획에 넣는다. 전역/프로젝트 파일을 직접 덮어쓴 뒤 inspect를 다시 하는 방식으로 백업을 회피하지 않는다.
@@ -93,6 +103,22 @@
 ### 5. 활성화 확인과 보고
 
 추가·병합·보존·갱신한 내용, 검사 결과, Git 선택·실제 제외 상태와 백업 위치를 보고한다. 새 채팅을 실제 Unity 루트에서 시작해 로컬 스킬 11개·역할 4개·설정 레이어를 확인한다. 프로젝트 레이어가 신뢰되는지 확인하고 CLI에서는 `/hooks`로 현재 정의를 검토·신뢰한다. 앱에서 해당 기능을 제공하지 않으면 가능한 공식 UI/CLI 절차를 안내하고 미검증으로 보고한다. 새 세션·신뢰·도구 호출을 확인하기 전에는 활성화 완료라고 하지 않는다.
+
+## Claude·Codex 함께 사용하기
+
+- 기본 설치는 `AGENTS.md`·`.agents`·`.codex`와 `CLAUDE.md`·`.claude`를 함께 배치한다. 생성본과 `.claude/.sync-claude.json`도 동일한 설치 계획·백업·롤백·사용자가 선택한 로컬 exclude 대상이다. 공유 `.gitignore`는 수정하지 않는다. 이미 추적되는 파일의 변경은 제외로 숨겨지지 않는다.
+- 공통 스킬·역할 원본은 `.agents/skills`와 `.codex/agents`다. 원본이나 프로젝트별 병합본을 수정했으면 아래 동기화를 실행한다. 직접 수정된 생성본은 덮어쓰지 않고 충돌을 보고한다. 원본 템플릿을 게시하기 전에도 `-Check`가 통과해야 한다.
+
+```powershell
+pwsh -NoProfile -File scripts/ai/sync-claude.ps1
+pwsh -NoProfile -File scripts/ai/sync-claude.ps1 -Check
+```
+
+- 설치 도구는 프로젝트별 공통 스킬·역할을 병합·보존할 수 있다. 프로젝트 설치의 구조 검사는 생성본과 원본의 완전 일치를 강제하지 않는다. 설치를 담당한 에이전트는 이 경우 위 동기화까지 수행하고 결과를 확인한다. 동기화로 파일이 바뀌면 영향받는 구조 검사를 다시 실행한다. 이후 새 스킬을 추가한 경우에도 Git 제외 여부를 확인한다.
+- 양쪽 검증 훅은 `.codex/hooks/verification` 코드를 공유한다. Claude는 `PostToolUseFailure`를 변환하고 실제 검사는 `check.py`로 감싸 기록한다. Windows Git Bash·PowerShell 7·Python 3.12 이상이 필요하며 기존 런타임과 명시적인 환경 변수 또는 있는 경우 Codex 번들을 사용한다. 없는 런타임은 자동 설치하지 않는다.
+- Claude의 모델은 부모를 상속한다. 자식 2개 제한은 지침이며 읽기 전용 역할의 Write/Edit 차단이 Bash·MCP의 모든 쓰기를 막는 샌드박스를 의미하지 않는다. 동일 Unity Editor의 변경 호출은 한 작업자에게만 맡긴다.
+- 프로젝트의 `.claude/settings.local.json`과 생성본은 그대로 역반영하지 않는다. 공통 훅 설정은 원본 템플릿에서 검토한다. 스킬·역할 역반영 도구는 임시 복사본에서 Claude 생성본을 준비하고 동일한 백업·롤백 트랜잭션에 포함한다. 원본을 직접 고쳤다면 동기화 스크립트를 실행한다. 세션·자동 메모리·인증·개인 MCP 설정은 배포하지 않는다.
+- Unity MCP·Context7·Codex 전용 플러그인은 별도다. 각 PC/클라이언트에 필요한 연결·인증을 확인해야 한다. 서버 Connected와 실제 Editor 연결·사용 가능한 도구·게임 실행 성공을 구분한다.
 
 ## 갱신과 관리
 
@@ -144,6 +170,8 @@ resolve-promote는 conflict가 있을 때만 사용한다. 적용은 프로젝�
 원본 전용 [저장소 설정](harness-repository.json)의 URL·브랜치와 실제 origin의 읽기/쓰기 주소를 대조한다. 다른 원격·브랜치를 임의로 교체하지 않는다. 최초 게시에는 원본 패키지 파일만 명시적으로 선택하고 위 게시 절차를 사용한다. `.gitattributes`는 파일 바이트와 설치 해시가 Windows clone 사이에서도 유지되도록 Git의 자동 줄바꿈 정규화를 끈다.
 
 ## 개발 검증
+
+Claude 동기화·쓰기 충돌 보호·실제 Bash→PowerShell→Python 훅 실행·성공/실패 기록·같은 세션의 병렬 자식과 부모 영수증 승계는 [Claude 재현 검사](scripts/test_claude_harness.py)로 확인한다. 임시 폴더와 로컬 프로세스만 사용하며 실제 모델 호출·Unity 실행·MCP 등록·외부 서비스 쓰기는 하지 않는다. 실제 Claude 세션의 훅 자동 호출과 PC별 Editor 연결은 별도 확인이다.
 
 설치 도구 테스트는 [test_setup_harness.py](scripts/test_setup_harness.py), 원본 관리 테스트는 [test_manage_harness.py](scripts/test_manage_harness.py), 기존 훅 테스트는 template의 verification 폴더에 있다. 관리 테스트의 원격은 임시 로컬 bare Git 저장소이며 실제 GitHub에 쓰지 않는다. fixture의 검증 결과 mock과 실제 Git 트랜잭션 테스트를 구분하며 배포 검증에서는 아래 구조·기존 훅 검사도 실제 실행한다. 구조 검사는 다음처럼 원본 템플릿에 실행할 수 있다.
 

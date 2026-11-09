@@ -177,16 +177,24 @@ def fetch(repository, destination, branch='main', username=None):
     return {'source': str(root), 'repository': repository, 'branch': branch, 'commit': head(root)}
 
 
-def common_path(rel):
-    if rel == 'AGENTS.md':
-        return True
+def private_path(rel):
+    """원본 게시와 역반영에 동일한 개인 파일 제외 기준을 적용한다."""
     forbidden = {'.git', '__pycache__', 'auth.json', 'credentials.json', 'credentials', 'history.jsonl', 'sessions',
                  'logs', 'state', 'backups', 'receipts', 'id_rsa', 'id_ed25519'}
-    if any(part.casefold() in forbidden or part.startswith(('.harness-', '.env')) for part in Path(rel).parts) or Path(rel).suffix.casefold() in {'.pem', '.key', '.pfx', '.p12', '.db', '.sqlite', '.sqlite3'}:
+    return any(part.casefold() in forbidden or part.startswith(('.harness-', '.env')) for part in Path(rel).parts) or Path(rel).suffix.casefold() in {'.pem', '.key', '.pfx', '.p12', '.db', '.sqlite', '.sqlite3'}
+
+
+def common_path(rel):
+    if private_path(rel):
         return False
+    if rel in {'AGENTS.md', 'CLAUDE.md'}:
+        return True
     if rel.startswith('.codex/'):
         return rel in {'.codex/AGENTS.md', '.codex/README.md', '.codex/config.toml', '.codex/hooks.json', '.codex/agents/.gitkeep'} or (
             rel.startswith(('.codex/agents/', '.codex/hooks/')) and Path(rel).suffix.casefold() in {'.md', '.toml', '.py', '.ps1', '.json'})
+    if rel.startswith('.claude/'):
+        # 개인 설정과 생성본은 프로젝트에서 통째로 역반영하지 않는다.
+        return rel in {'.claude/hooks/run-verification.sh', '.claude/hooks/post-tool-failure.py'}
     return rel.startswith(('.agents/skills/', 'scripts/ai/')) or rel in {
         'docs/ai/CODING_CONVENTIONS.md', 'docs/ai/CODING_EXAMPLES.md', 'docs/ai/UNITY.md', 'docs/ai/PLANS.md'}
 
@@ -333,6 +341,37 @@ def resolve_promotion(plan, rel, content_file):
     save_plan(plan, value)
 
 
+def claude_derivatives(changes):
+    """격리된 복사본에서 파생 파일을 만들고 원본 변경 트랜잭션에 포함한다."""
+    trigger = ('template/.agents/skills/', 'template/.codex/agents/', 'template/scripts/ai/sync-claude.ps1')
+    if not (PACKAGE/'template/scripts/ai/sync-claude.ps1').is_file() or not any(
+            p.relative_to(PACKAGE).as_posix().startswith(trigger) for p in changes):
+        return {}
+    with tempfile.TemporaryDirectory(prefix='harness-claude-derive-') as folder:
+        staged = Path(folder)/'template'
+        shutil.copytree(PACKAGE/'template', staged, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        for path, content in changes.items():
+            if path.is_relative_to(PACKAGE/'template'):
+                target = installer.safe(staged, path.relative_to(PACKAGE/'template').as_posix())
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(content)
+        result = subprocess.run([installer.find_pwsh(), '-NoProfile', '-File', str(staged/'scripts/ai/sync-claude.ps1')],
+                                capture_output=True, text=True, encoding='utf-8', errors='replace')
+        if result.returncode:
+            raise ValueError('Claude 파생 파일을 준비하지 못했습니다:\n'+result.stdout+result.stderr)
+        manifest = json.loads((staged/'.claude/.sync-claude.json').read_text(encoding='utf-8'))
+        prior = json.loads((PACKAGE/'template/.claude/.sync-claude.json').read_text(encoding='utf-8'))
+        if set(prior['files'])-set(manifest['files']):
+            raise ValueError('파생 파일 삭제가 필요한 변경은 자동 역반영하지 않습니다.')
+        derived = {}
+        for rel in [*manifest['files'], '.claude/.sync-claude.json']:
+            data = installer.safe(staged, rel).read_bytes()
+            target = installer.safe(PACKAGE/'template', rel)
+            if installer.read(target) != data:
+                derived[target] = data
+        return derived
+
+
 def apply_promotion(plan, backup_root=None):
     value = load_plan(plan, 'promotion')
     installer.PACKAGE = PACKAGE
@@ -353,6 +392,9 @@ def apply_promotion(plan, backup_root=None):
             desired[target] = data
     if not desired:
         return {'status': 'unchanged', 'files': []}
+    desired.update(claude_derivatives(desired))
+    if installer.source_id(source_files()) != value['source_id']:
+        raise ValueError('파생 파일 준비 중 원본이 바뀌었습니다. 다시 준비하세요.')
     desired[PACKAGE/'VERSION'] = (value['new_version']+'\n').encode()
     before = [(p, installer.read(p)) for p in [*desired, state_path]]
     backup = backup_files(before, backup_root, root)
@@ -412,11 +454,22 @@ def apply_promotion(plan, backup_root=None):
 def validate_source(files):
     installer.PACKAGE = PACKAGE
     results = [installer.verify(PACKAGE/'template')]
+    if (PACKAGE/'template/scripts/ai/sync-claude.ps1').is_file():
+        synced = subprocess.run([installer.find_pwsh(), '-NoProfile', '-File',
+                                 str(PACKAGE/'template/scripts/ai/sync-claude.ps1'), '-Check'],
+                                capture_output=True, text=True, encoding='utf-8', errors='replace')
+        if synced.returncode:
+            raise ValueError('Claude 생성본이 공통 원본과 일치하지 않습니다:\n'+synced.stdout+synced.stderr)
+        results.append(synced.stdout.strip())
     tests = []
     if any(p.startswith(('scripts/', 'template/scripts/')) and p.endswith(('.py', '.ps1')) for p in files):
         tests += ['scripts/test_setup_harness.py', 'scripts/test_manage_harness.py']
-    if any(p == 'template/.codex/hooks.json' or p.startswith('template/.codex/hooks/') and p.endswith(('.py', '.ps1', '.json')) for p in files):
+    if any(p in {'template/.codex/hooks.json', 'template/.claude/settings.local.json'} or
+           p.startswith(('template/.codex/hooks/', 'template/.claude/hooks/')) and p.endswith(('.py', '.ps1', '.json', '.sh')) for p in files):
         tests += ['template/.codex/hooks/verification/test_verification.py', 'template/.codex/hooks/verification/test_portability.py']
+    if any(p.startswith(('template/.claude/', 'template/scripts/ai/', 'template/.codex/hooks/')) or
+           p in {'template/CLAUDE.md', 'template/.codex/hooks.json', 'scripts/setup_harness.py', 'scripts/manage_harness.py', 'scripts/test_claude_harness.py'} for p in files):
+        tests += ['scripts/test_claude_harness.py']
     for rel in tests:
         env = os.environ.copy()
         env.update(PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1')
@@ -427,10 +480,46 @@ def validate_source(files):
     return '\n'.join(results)
 
 
+def portable_claude_settings(value):
+    """배포용 설정에는 고정된 공통 훅만 허용한다."""
+    events = {'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Stop'}
+    if not isinstance(value, dict) or set(value) != {'hooks'} or not isinstance(value['hooks'], dict) or set(value['hooks']) != events:
+        return False
+    for event, entries in value['hooks'].items():
+        if not isinstance(entries, list) or len(entries) != 1 or not isinstance(entries[0], dict):
+            return False
+        entry = entries[0]
+        if set(entry) != ({'hooks'} if event == 'Stop' else {'matcher', 'hooks'}):
+            return False
+        if event != 'Stop' and entry['matcher'] != '^(Bash|PowerShell|Edit|MultiEdit|Write|NotebookEdit|mcp__.*)$':
+            return False
+        hooks = entry['hooks']
+        if not isinstance(hooks, list) or len(hooks) != 1 or not isinstance(hooks[0], dict):
+            return False
+        command = 'bash "$CLAUDE_PROJECT_DIR/.claude/hooks/run-verification.sh"'
+        if event == 'PostToolUseFailure':
+            command += ' --failure'
+        if hooks[0] != {'type': 'command', 'command': command, 'timeout': 30 if event == 'PostToolUseFailure' else 15}:
+            return False
+    return True
+
+
 def publish_path(rel):
     installer.safe(PACKAGE, rel)
+    if private_path(rel):
+        return False
     if rel.startswith('template/'):
         item = rel[len('template/'):]
+        if item == '.claude/settings.local.json':
+            # 개인 권한·환경 변수·다른 서버를 배포 설정에 섞지 않는다.
+            value = json.loads(installer.safe(PACKAGE, rel).read_text(encoding='utf-8'))
+            return portable_claude_settings(value)
+        if item == '.claude/.sync-claude.json':
+            return True
+        if item.startswith(('.claude/skills/', '.claude/agents/')):
+            manifest = json.loads((PACKAGE/'template/.claude/.sync-claude.json').read_text(encoding='utf-8'))
+            expected = manifest.get('files', {}).get(item)
+            return expected is not None and expected == installer.digest(installer.safe(PACKAGE, rel))
         return common_path(item) or item in {'docs/ai/PROJECT.md', 'docs/ai/HANDOFF.md', 'docs/ai/COMMANDS.md', 'docs/ai/plans/.gitkeep', 'docs/ai/decisions/.gitkeep'}
     return rel in {'README.md', 'VERSION', '.gitignore', '.gitattributes', CONFIG} or rel.startswith('scripts/') and Path(rel).suffix in {'.py', '.ps1', '.md'}
 

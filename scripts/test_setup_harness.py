@@ -69,11 +69,49 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(str(self.root), (self.root/'docs/ai/PROJECT.md').read_text(encoding='utf-8'))
         self.assertIn('com.unity.test-framework', (self.root/'docs/ai/PROJECT.md').read_text(encoding='utf-8'))
         self.assertEqual(b'', (self.root/'docs/ai/COMMANDS.md').read_bytes())
-        self.assertIn('6 skills', result['validation'])
+        skill_count = len(list((self.package/'template/.agents/skills').glob('*/SKILL.md')))
+        self.assertIn(f'{skill_count} skills', result['validation'])
         state = json.loads((self.root/h.STATE).read_text(encoding='utf-8'))
         self.assertEqual(str(self.package), state['source'])
         self.assertEqual(h.encode((self.root/'AGENTS.md').read_bytes()), state['files']['AGENTS.md']['installed'])
         self.assertIsNone(state['repository'])
+
+    def test_claude_settings_merge_preserves_private_settings_and_other_hooks(self):
+        original = {'env': {'PERSONAL_SETTING': 'fixture'}, 'permissions': {'deny': ['Bash(rm *)']},
+                    'hooks': {'Stop': [{'hooks': [{'type': 'command', 'command': 'echo personal-hook'}]}]}}
+        self.write('.claude/settings.local.json', json.dumps(original).encode())
+        plan = h.inspect(self.root)
+        self.assertEqual('conflict', plan['files']['.claude/settings.local.json']['status'])
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, 'Unresolved conflict'):
+            h.apply(self.root, plan, 'no', self.backup)
+        self.assertEqual(before, self.snapshot())
+        merged = json.loads((self.package/'template/.claude/settings.local.json').read_text(encoding='utf-8'))
+        merged.update(env=original['env'], permissions=original['permissions'])
+        merged['hooks']['Stop'] += original['hooks']['Stop']
+        plan['files']['.claude/settings.local.json'].update(status='resolved', content=h.encode(json.dumps(merged).encode()))
+        h.apply(self.root, plan, 'no', self.backup)
+        actual = json.loads((self.root/'.claude/settings.local.json').read_text(encoding='utf-8'))
+        self.assertEqual(original['env'], actual['env'])
+        self.assertEqual(original['permissions'], actual['permissions'])
+        self.assertEqual(2, len(actual['hooks']['Stop']))
+        self.install()
+        self.assertEqual(actual, json.loads((self.root/'.claude/settings.local.json').read_text(encoding='utf-8')))
+
+    def test_both_clients_install_update_and_exclude_without_shared_gitignore_changes(self):
+        self.git(self.root, 'init')
+        ignore = self.write('.gitignore', b'/Library/\n')
+        result = self.install('yes')
+        for rel in ('CLAUDE.md', '.claude/settings.local.json', '.claude/.sync-claude.json',
+                    '.claude/agents/unity_validator.md', '.claude/skills/bug-fix/SKILL.md', 'scripts/ai/sync-claude.ps1'):
+            self.assertIn(rel, result['git']['ignored'])
+        self.assertEqual(b'/Library/\n', ignore.read_bytes())
+        source = self.package/'template/CLAUDE.md'
+        source.write_bytes(source.read_bytes()+'\n공통 안내 갱신\n'.encode())
+        self.install('yes')
+        self.assertEqual(source.read_bytes(), (self.root/'CLAUDE.md').read_bytes())
+        self.assertEqual(b'/Library/\n', ignore.read_bytes())
+        self.assertEqual('unchanged', h.inspect(self.root)['files']['CLAUDE.md']['status'])
 
     def test_inspection_is_read_only_and_conflict_requires_resolution(self):
         self.write('AGENTS.md', b'# Existing project policy\n')

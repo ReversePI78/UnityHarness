@@ -64,6 +64,8 @@ Stop은 최종 파일 해시를 다시 대조한다. 이후 영향받는 수정�
 
 ## MCP·신뢰·검증 한계
 
+Claude Code는 `.claude/settings.local.json`과 `.claude/hooks/run-verification.sh`로 같은 코드를 실행한다. `PostToolUseFailure`는 어댑터가 변환하며 검사는 `check.py`로 감싼다. 자식의 `SubagentStop`은 연결하지 않고 부모가 결과를 승계한 뒤 최종 Stop을 처리한다. 같은 session_id의 도구 호출은 tool_use_id별로 기록한다. 자세한 실행 차이는 [Claude 안내](../../../CLAUDE.md)를 따른다.
+
 - 서버별 MCP 결과는 자동 통과로 해석하지 않는다. ready·compiling=false·빈 Console·임의 success 필드는 실제 컴파일 성공이 아니다. 실제 MCP 실행 ID·완료·성공 결과는 별도로 보고한다. 이미 완료한 검사를 Stop 보완 때문에 무조건 반복하지 않는다.
 - 프로젝트 설정과 hooks.json의 발견·신뢰·실제 자동 호출은 서로 다른 확인이다. 새 세션의 `/hooks`에서 정확한 정의를 검토·신뢰한다. 이동/복사/정의 변경 후 신뢰 해시를 직접 쓰거나 우회하지 않는다.
 - 재현 테스트는 실제 임시 파일·프로세스로 변경 추적·실패/오래된 결과 거부·종류별 무효화·단일 보완·부모 승계·병렬 기록을 확인한다. Unity 컴파일·게임 동작·역할의 향후 행동 검증은 아니다.

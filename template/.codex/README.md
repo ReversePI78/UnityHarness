@@ -1,5 +1,7 @@
 # 복사 가능한 Unity 로컬 하네스
 
+이 배포는 Claude Code용 `CLAUDE.md`·`.claude/`도 함께 제공한다. [Claude 대응 안내](../CLAUDE.md)를 따르며 공통 스킬·역할을 수정한 뒤 `scripts/ai/sync-claude.ps1`로 생성본을 갱신한다. MCP 등록·인증은 별도 PC 설정이다.
+
 이 `.codex/` 폴더에 공통 지침·두 검증 기능·네 Unity 보조 역할을 보관하고, Unity 맥락 스킬은 같은 하네스 루트의 `.agents/skills/unity-project-context/`에 둔다. 게임 구현·특정 프로젝트의 컨벤션·담당 영역·라이브러리 스택은 이 폴더의 공통 정책으로 고정하지 않는다.
 
 ## 구성

@@ -92,7 +92,7 @@ try {
     }
 
     # Include project hook/agent instructions. Empty placeholders remain intentionally unconfigured; do not parse TOML here.
-    foreach ($folder in @('docs/ai', '.agents/skills', '.codex')) {
+    foreach ($folder in @('docs/ai', '.agents/skills', '.codex', '.claude')) {
         $folderPath = Join-Path $root $folder
         if (-not (Test-Path -LiteralPath $folderPath -PathType Container)) { continue }
         foreach ($file in Get-ChildItem -LiteralPath $folderPath -Filter '*.md' -File -Recurse -Force) {
@@ -103,14 +103,52 @@ try {
         }
     }
 
-    $skillsRoot = Join-Path $root '.agents/skills'
+    # Claude 레이어가 있는 프로젝트는 가져오기·역할·훅의 실제 파일도 확인한다.
+    $claudePath = Join-Path $root 'CLAUDE.md'
+    if ((Test-Path -LiteralPath $claudePath) -or (Test-Path -LiteralPath (Join-Path $root '.claude'))) {
+        foreach ($rel in @('CLAUDE.md', '.claude/settings.local.json', '.claude/hooks/run-verification.sh', '.claude/hooks/post-tool-failure.py', '.claude/.sync-claude.json', 'scripts/ai/sync-claude.ps1')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $root $rel) -PathType Leaf)) { Add-Issue (Join-Path $root $rel) 'required Claude file is missing' }
+        }
+        if (Test-Path -LiteralPath $claudePath -PathType Leaf) {
+            $claudeText = Read-Document $claudePath
+            $documents.Add($claudePath, $claudeText)
+            if ($claudeText -notmatch '(?m)^@AGENTS\.md\s*$') { Add-Issue $claudePath 'AGENTS.md import is missing' }
+        }
+        foreach ($role in Get-ChildItem -LiteralPath (Join-Path $root '.codex/agents') -Filter '*.toml' -File) {
+            $generated = Join-Path $root ".claude/agents/$($role.BaseName).md"
+            if (-not (Test-Path -LiteralPath $generated -PathType Leaf)) { Add-Issue $generated 'Claude role is missing'; continue }
+            $roleText = Read-Document $generated
+            $patterns = @(
+                ('(?m)^name:\s*' + [regex]::Escape($role.BaseName) + '\s*$'),
+                '(?m)^description:\s*\S', '(?m)^model:\s*inherit\s*$', '(?m)^disallowedTools:.*\bAgent\b'
+            )
+            foreach ($pattern in $patterns) {
+                if ($roleText -notmatch $pattern) { Add-Issue $generated 'role metadata or delegation restriction is missing' }
+            }
+        }
+        $settingsPath = Join-Path $root '.claude/settings.local.json'
+        if (Test-Path -LiteralPath $settingsPath -PathType Leaf) {
+            try {
+                $settings = Read-Document $settingsPath | ConvertFrom-Json -AsHashtable
+                foreach ($event in @('PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Stop')) {
+                    $handlers = @($settings.hooks[$event] | ForEach-Object { $_.hooks } | Where-Object { $_.command -like '*run-verification.sh*' })
+                    if ($handlers.Count -ne 1) { Add-Issue $settingsPath "$event must register the common Claude hook exactly once" }
+                    elseif ($event -eq 'PostToolUseFailure' -and $handlers[0].command -notmatch '--failure\s*$') { Add-Issue $settingsPath 'failure adapter is not connected' }
+                }
+            }
+            catch { Add-Issue $settingsPath "invalid Claude hook settings: $($_.Exception.Message)" }
+        }
+    }
+
+    foreach ($skillRootRelative in @('.agents/skills', '.claude/skills')) {
+    $skillsRoot = Join-Path $root $skillRootRelative
     if (Test-Path -LiteralPath $skillsRoot -PathType Container) {
         foreach ($folder in Get-ChildItem -LiteralPath $skillsRoot -Directory -Force) {
             $skillPath = Join-Path $folder.FullName 'SKILL.md'
             if (-not (Test-Path -LiteralPath $skillPath -PathType Leaf)) { continue }
             if (-not $documents.ContainsKey($skillPath)) { continue }
             $text = $documents[$skillPath]
-            $skillCount++
+            if ($skillRootRelative -eq '.agents/skills') { $skillCount++ }
             $header = [regex]::Match($text, '\A---\r?\n(?<body>.*?)\r?\n---(?:\r?\n|\z)', 'Singleline')
             if (-not $header.Success) {
                 Add-Issue $skillPath 'missing frontmatter delimiters'
@@ -147,6 +185,7 @@ try {
         }
     }
 
+    }
     $inlineCodePattern = [string][char]96 + '[^' + [char]96 + '\r\n]*' + [char]96
     # Literal inline/image links and reference destinations; fenced examples excluded.
     $linkPattern = '\[[^\]\r\n]*\]\(\s*(?<target><[^>\r\n]+>|(?:\\.|[^\s()])+(?:\((?:\\.|[^()])*\)(?:\\.|[^\s()])*)*)'
