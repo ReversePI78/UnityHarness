@@ -21,7 +21,7 @@ UNITY = {'.unity', '.prefab', '.asset', '.mat', '.controller', '.anim', '.meta',
 STRUCTURE = {'.md', '.txt', '.json', '.toml', '.yaml', '.yml', '.xml', '.ini', '.cfg', '.asmdef', '.asmref', '.props', '.csproj', '.sln'}
 GUIDE = str(Path(__file__).resolve().with_name('README.md'))
 
-KIND_CATEGORY = {'structure': 'structure', 'review': 'review', 'compile': 'code', 'test': 'code', 'unity': 'unity', 'diff': 'diff'}
+KIND_CATEGORY = {'structure': 'structure', 'design': 'design', 'review': 'review', 'compile': 'code', 'test': 'code', 'unity': 'unity', 'diff': 'diff'}
 
 def norm(value):
     return os.path.normcase(os.path.abspath(value))
@@ -40,6 +40,10 @@ def file_hash(path):
         return 'missing'
 
 def category(path):
+    # 기획 문서(docs/design 아래)는 하네스 구조 검사가 아니라 기획 형식 검사로 확인한다.
+    parts = [part.lower() for part in Path(path).parts]
+    if any(parts[i:i + 2] == ['docs', 'design'] for i in range(len(parts) - 2)):
+        return 'design'
     suffix = Path(path).suffix.lower()
     if suffix in CODE:
         return 'code'
@@ -196,12 +200,16 @@ def auto_kind(command):
         return None
     if re.search(r'(?:^|\s)(?:--help|-h|--version|--collect-only|--list-tests|--no-run|--list)(?:\s|$)', command, re.I):
         return None
+    def pwsh_script(name):
+        name = re.escape(name)
+        return r'^(?:&\s+)?(?:"[^"]*pwsh(?:\.exe)?"|\x27[^\x27]*pwsh(?:\.exe)?\x27|pwsh(?:\.exe)?)\s+-NoProfile\s+-File\s+(?:"[^"]*' + name + r'"|\x27[^\x27]*' + name + r'\x27|\S*' + name + r')\s*$'
     patterns = (
         ('diff', r'^git(?:\s+-C\s+(?:"[^"]+"|\S+))?\s+diff\s+--check\s*$'),
         ('compile', r'^dotnet\s+build(?:\s+[^;&|<>]+)?$'),
         ('test', r'^(?:dotnet\s+test|pytest|python(?:3)?\s+-m\s+(?:pytest|unittest)|cargo\s+test|go\s+test|npm\s+test)(?:\s+[^;&|<>]+)?$'),
         ('compile', r'^cargo\s+check(?:\s+[^;&|<>]+)?$'),
-        ('structure', r'^(?:&\s+)?(?:"[^"]*pwsh(?:\.exe)?"|\x27[^\x27]*pwsh(?:\.exe)?\x27|pwsh(?:\.exe)?)\s+-NoProfile\s+-File\s+(?:"[^"]*check-harness\.ps1"|\x27[^\x27]*check-harness\.ps1\x27|\S*check-harness\.ps1)\s*$'),
+        ('structure', pwsh_script('check-harness.ps1')),
+        ('design', pwsh_script('check-design.ps1')),
     )
     return next((kind for kind, pattern in patterns if re.fullmatch(pattern, command, re.I)), None)
 
@@ -252,7 +260,7 @@ def hook(payload):
             state['pending'][payload.get('tool_use_id', 'latest')] = {'files': fingerprints(state), 'started': time.time(), 'cwd': check_cwd}
             if fresh:
                 token = state_path.stem + ':' + state['run_id']
-                output = {'hookSpecificOutput': {'hookEventName': event, 'additionalContext': '개인 검증 훅이 변경 추적을 시작했습니다. 부모 검증 토큰: ' + token + '. 위임 검사에는 check.py --parent-token <이 토큰> --kind <종류> -- <실제 명령>을 전달하고 완료 후 verification.py import-check --parent-token <토큰> --receipt <영수증 ID>로 승계하세요. 일반 검증은 check.py --kind structure|compile|test|unity|review -- <실제 명령>으로 기록합니다. 사용 안내: ' + GUIDE + '. 훅은 검사를 자동 실행하지 않습니다.'}}
+                output = {'hookSpecificOutput': {'hookEventName': event, 'additionalContext': '개인 검증 훅이 변경 추적을 시작했습니다. 부모 검증 토큰: ' + token + '. 위임 검사에는 check.py --parent-token <이 토큰> --kind <종류> -- <실제 명령>을 전달하고 완료 후 verification.py import-check --parent-token <토큰> --receipt <영수증 ID>로 승계하세요. 일반 검증은 check.py --kind structure|design|compile|test|unity|review -- <실제 명령>으로 기록합니다. 사용 안내: ' + GUIDE + '. 훅은 검사를 자동 실행하지 않습니다.'}}
         elif event == 'PostToolUse':
             pending = state['pending'].pop(payload.get('tool_use_id', 'latest'), None)
             response = payload.get('tool_response')

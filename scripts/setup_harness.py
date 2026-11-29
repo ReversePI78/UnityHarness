@@ -69,7 +69,8 @@ def safe(root, rel):
 def project_root(project):
     root = Path(project).resolve(strict=True)
     if not (root/'ProjectSettings/ProjectVersion.txt').is_file() or not (root/'Packages/manifest.json').is_file():
-        raise ValueError('Specify the actual Unity root (ProjectSettings and Packages are required).')
+        raise ValueError('Specify the actual Unity root (ProjectSettings and Packages are required). '
+                         'For a new game repository, create an empty Unity project there first (README: 새 게임 저장소에서 기획부터 시작할 때).')
     if root == PACKAGE or root.is_relative_to(PACKAGE):
         raise ValueError('The source package cannot be an installation target.')
     return root

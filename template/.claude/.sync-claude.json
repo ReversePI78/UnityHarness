@@ -16,6 +16,10 @@
     ".claude/skills/csharp-refactor/references/sources.md": "06a4196e7971001c2f304ba33c7f770c7a433e0600a5e22b90b6bc4f8a27f361",
     ".claude/skills/csharp-refactor/references/unity-safety.md": "a14e0e691c8df3b0f6ececf2646be376f3dff583d2865fcb6de470d1917c62f4",
     ".claude/skills/csharp-refactor/references/verification-strategy.md": "a6499d24ac917f1ede16639411f5062b55ee085cd2fa2e672e1a6022614a0f9f",
+    ".claude/skills/game-design/SKILL.md": "9afad04d002e26e39fe5c30303e0d98ff25f2672d97d2a2803ad50815a6a2e31",
+    ".claude/skills/game-design/references/question-bank.md": "c27761c2e028c15a37b3f894dd53b93c518b819a990f341dd5b72d8307546be1",
+    ".claude/skills/game-design/references/review.md": "eebb1651f1d46cec9d7c863363dd266e92112c5b97272c8da1a100f5ef5eb731",
+    ".claude/skills/game-design/references/templates.md": "402818e613641b87f1e5d6da10e63a085bd15b07e18a24cea92f8a1244a838d6",
     ".claude/skills/game-portfolio/SKILL.md": "93d443fc14d3f02f30f3c9942616f172b693eb2dc18a979c8646fba9eddca347",
     ".claude/skills/game-portfolio/references/tunic-example.md": "ed17bf1e9720c22b1a713fdf32d2498f936758b1072782270b204f12aa3b553c",
     ".claude/skills/git-workflow/SKILL.md": "274a2e7903145dc9b4f5f9f82b717252b48894ef4e3a8526f95b5e4a47fff841",
@@ -28,7 +32,7 @@
     ".claude/skills/unity-map-optimization/references/official-sources.md": "3a477c01aafb399e1fe7fc2add3e05707c774fda18f604dccfe18dfe5c7a8d7f",
     ".claude/skills/unity-map-optimization/references/optimization-decisions.md": "66b954880b7635c0a471119824bbf616a567f78363f0de5301754e82724af4bc",
     ".claude/skills/unity-map-optimization/scripts/summarize_frames.py": "6e5087042c02fa753336092f86f8daf1351b14f4a84f9c3ed66393e70687f96a",
-    ".claude/skills/unity-project-context/SKILL.md": "8b63878fee25893033cf90e9d38b56edd695e29100d16ebf8c7eac4329711962",
-    ".claude/skills/unity-validation/SKILL.md": "3cc4f51e1192978cbb429863508662cbbf13f1e307206de8899a5f129146ab11"
+    ".claude/skills/unity-project-context/SKILL.md": "6804faf9b66d1fb19ea68eb59123d691127c38914d6187456e3e6ec5b69d9a68",
+    ".claude/skills/unity-validation/SKILL.md": "aee92581142160b99954c6f5dd19428c3b08e19648ce86c992e4af112d59bce0"
   }
 }

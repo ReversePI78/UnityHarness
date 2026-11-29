@@ -99,6 +99,24 @@ class VerificationTests(unittest.TestCase):
         self.check('structure')
         self.assertEqual({}, self.call('Stop'))
 
+    def test_design_documents_need_design_check(self):
+        self.edit('docs/design/systems/turn.md')
+        self.check('structure')
+        self.assertIn('design:missing', self.call('Stop')['reason'])
+        self.turn = 'turn-2'
+        self.edit('docs/design/systems/turn.md', 'changed again')
+        self.edit('docs/ai/PROJECT.md')
+        self.check('structure')
+        self.check('design')
+        self.assertEqual({}, self.call('Stop'))
+
+    def test_design_check_command_auto_recognized(self):
+        self.assertEqual('design', v.auto_kind('pwsh -NoProfile -File scripts/ai/check-design.ps1'))
+        self.assertEqual('structure', v.auto_kind('pwsh -NoProfile -File scripts/ai/check-harness.ps1'))
+        self.assertIsNone(v.auto_kind('pwsh -NoProfile -File scripts/ai/check-design.ps1 | Out-Null'))
+        self.assertEqual('design', v.category(str(self.root / 'docs' / 'design' / 'README.md')))
+        self.assertEqual('structure', v.category(str(self.root / 'docs' / 'ai' / 'PROJECT.md')))
+
     def test_failed_check_not_pass(self):
         self.edit()
         self.check(code=7)

@@ -1,0 +1,4 @@
+interface:
+  display_name: "게임 기획 정리"
+  short_description: "사용자가 정한 규칙을 질문으로 구체화하고 docs/design 기획 문서로 정리·검토합니다"
+  default_prompt: "$game-design를 사용해 내가 설명하는 게임 규칙을 질문으로 구체화하고 docs/design 기획 문서로 정리해줘."

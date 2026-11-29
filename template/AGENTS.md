@@ -51,6 +51,8 @@
 | 버그 원인 조사·수정 | `.agents/skills/bug-fix/SKILL.md` |
 | C# 리팩토링·코드 정리·구조 개선 | `.agents/skills/csharp-refactor/SKILL.md` |
 | 게임 개발 포트폴리오의 주요 구현 내용 작성·검토·수정 | `.agents/skills/game-portfolio/SKILL.md` |
+| 게임 규칙 설명의 기획 문서화·기획 검토·변경 전파 | `.agents/skills/game-design/SKILL.md` |
+| 기획 문서 변경 후 형식 검사 | `scripts/ai/check-design.ps1` |
 | 코드·변경 리뷰 | `.agents/skills/code-review/SKILL.md` |
 | 구현·수정 후 검증·Unity 실행 확인 | `.agents/skills/unity-validation/SKILL.md` |
 | Git 상태 확인·요청받은 커밋·브랜치·PR·푸시 | `.agents/skills/git-workflow/SKILL.md` |
@@ -58,6 +60,7 @@
 | 하네스 작성·수정 후 구조 검사 | `scripts/ai/check-harness.ps1` |
 
 - 내용이 작성된 문서·스킬만 작업 근거로 사용한다. 빈 파일은 미구성 상태이며, 전체 하네스를 채우라는 요청으로 해석하지 않는다.
+- 게임 기획 문서는 프로젝트가 소유하는 `docs/design/`에 두고 AI 작업 기록인 `docs/ai/`와 섞지 않는다. 규칙은 사용자가 정하며, 구현 시에는 `docs/design/README.md`에서 관련 시스템 문서만 읽고 명세와 다른 구현이 필요하면 임의로 맞추지 않고 확인한다.
 - `docs/ai/COMMANDS.md`는 사용자 선택으로 비워둔다. 해당 파일을 작성하라는 새 요청 전까지 자동 갱신 대상에서 제외한다.
 - CLI·MCP·Editor 연결과 검증 명령은 실제 환경에서 확인한다. 패키지 등록이나 문서의 명령 예시만으로 실행 가능하다고 단정하지 않는다.
 - Unity 관련 작업은 로컬 `.codex/AGENTS.md`와 `unity-project-context` 스킬의 관련 절차를 따른다. 프로젝트별 CONTEXT 기록은 기존 개인 기록 위치에서 분리해 관리한다.

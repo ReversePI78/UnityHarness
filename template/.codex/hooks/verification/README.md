@@ -22,12 +22,13 @@ Windows 명령은 cwd에서 상위 폴더를 탐색하여 가장 가까운 `.cod
 | 변경 종류 | 기록 종류 |
 |---|---|
 | 코드·스크립트·셰이더 | compile 또는 test |
+| 기획 문서(`docs/design/` 아래 모든 파일) | design |
 | 문서·설정·asmdef 등 | structure |
 | 씬·프리팹·자산·meta·UI 자산 | unity |
 | 그 밖의 파일 | review |
 | 공백/충돌 표식 | diff, 보조 기록 |
 
-완료 종료 코드가 확인된 단독 dotnet build/test, pytest, python -m pytest/unittest, cargo check/test, go test, npm test, pwsh -NoProfile -File ...check-harness.ps1, git diff --check를 좁게 자동 인식한다. 배치·리다이렉션·파이프·도움말·테스트 수집만 하는 명령은 자동 통과로 인정하지 않는다. 인식 밖의 실제 검사는 실행기로 감싼다.
+완료 종료 코드가 확인된 단독 dotnet build/test, pytest, python -m pytest/unittest, cargo check/test, go test, npm test, pwsh -NoProfile -File ...check-harness.ps1(structure), pwsh -NoProfile -File ...check-design.ps1(design), git diff --check를 좁게 자동 인식한다. 기획 문서만 바꾼 작업은 `check-design.ps1` 한 번으로 완료 근거가 생기며 하네스 구조 검사나 코드 검증을 요구하지 않는다. 배치·리다이렉션·파이프·도움말·테스트 수집만 하는 명령은 자동 통과로 인정하지 않는다. 인식 밖의 실제 검사는 실행기로 감싼다.
 
 다음 예시는 **Unity 루트 cwd** 기준이며 실제 프로젝트의 검사 실행 파일/인수를 사용한다.
 
