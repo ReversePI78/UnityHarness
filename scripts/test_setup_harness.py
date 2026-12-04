@@ -3,6 +3,7 @@ from pathlib import Path
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -137,7 +138,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(prepared.read_bytes(), (self.root/'.codex/config.toml').read_bytes())
         self.assertEqual(b'My existing command\n', (self.root/'docs/ai/COMMANDS.md').read_bytes())
 
-    def test_repeat_preserves_local_changes_and_updates_facts_only(self):
+    def test_repeat_preserves_local_changes_updates_facts_and_syncs_claude(self):
         self.install()
         path = self.root/'.agents/skills/bug-fix/SKILL.md'
         path.write_bytes(path.read_bytes()+b'\nLocal project rule\n')
@@ -150,6 +151,54 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(b'Local project rule', path.read_bytes())
         self.assertIn(b'My game design', record.read_bytes())
         self.assertIn(b'6000.4.0f1', record.read_bytes())
+        derived = '.claude/skills/bug-fix/SKILL.md'
+        current = (self.root/derived).read_bytes()
+        self.assertIn(b'Local project rule', current)
+        state = json.loads((self.root/h.STATE).read_text(encoding='utf-8'))
+        self.assertEqual(h.sha(current), state['files'][derived]['installed_hash'])
+
+    def test_update_generates_claude_from_merged_skill(self):
+        self.install()
+        skill = '.agents/skills/bug-fix/SKILL.md'
+        project_skill = self.root/skill
+        source_skill = self.package/'template'/skill
+        project_skill.write_bytes(project_skill.read_bytes()+b'\nLocal project rule\n')
+        source_skill.write_bytes(source_skill.read_bytes().replace(b'name: bug-fix', b'name: bug-fix\nversion: 2', 1))
+        result = self.install()
+        generated = (self.root/'.claude/skills/bug-fix/SKILL.md').read_bytes()
+        self.assertIn(b'Local project rule', generated)
+        self.assertIn(b'version: 2', generated)
+        self.assertIn('OK Claude', result['validation'])
+
+    def test_claude_edit_stops_update_before_project_writes(self):
+        self.install()
+        derived = '.claude/skills/bug-fix/SKILL.md'
+        path = self.root/derived
+        path.write_bytes(path.read_bytes()+b'\nClaude customization\n')
+        source = self.package/'template/CLAUDE.md'
+        source.write_bytes(source.read_bytes()+b'\nPending upstream change\n')
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, re.escape(derived)):
+            self.install()
+        self.assertEqual(before, self.snapshot())
+
+    def test_failed_claude_check_restores_generated_files_and_install_state(self):
+        self.install()
+        path = self.root/'.agents/skills/bug-fix/SKILL.md'
+        path.write_bytes(path.read_bytes()+b'\nLocal project rule\n')
+        before = self.snapshot()
+        real_sync = h.sync_claude
+
+        def fail_last_check(root, pwsh, *, check=False):
+            if check:
+                self.assertIn(b'Local project rule', (root/'.claude/skills/bug-fix/SKILL.md').read_bytes())
+                raise ValueError('fixture Claude check failed')
+            return real_sync(root, pwsh)
+
+        with patch.object(h, 'sync_claude', side_effect=fail_last_check):
+            with self.assertRaisesRegex(RuntimeError, r'fixture Claude check failed.*rollback_pending=\[\]'):
+                self.install()
+        self.assertEqual(before, self.snapshot())
 
     def test_independent_update_merges_and_overlapping_update_conflicts(self):
         self.install()
@@ -275,7 +324,8 @@ class InstallerTests(unittest.TestCase):
 
     def test_invalid_runtime_has_no_target_writes(self):
         before = self.snapshot()
-        with patch.dict(os.environ, {'CODEX_HARNESS_POWERSHELL': str(self.base/'missing.exe')}):
+        env = {**os.environ, 'CODEX_HARNESS_POWERSHELL': str(self.base/'missing.exe')}
+        with patch.object(os, 'environ', env):
             with self.assertRaisesRegex(ValueError, 'PowerShell 7 is unavailable'):
                 self.install()
         self.assertEqual(before, self.snapshot())
@@ -294,7 +344,10 @@ class InstallerTests(unittest.TestCase):
         executable = home/'.cache/codex-runtimes/codex-primary-runtime/dependencies/native/powershell/pwsh.exe'
         executable.parent.mkdir(parents=True)
         executable.touch()
-        with patch.dict(os.environ, {'PATH': '', 'CODEX_HARNESS_POWERSHELL': '', 'CODEX_VERIFICATION_POWERSHELL': ''}), patch.object(h.Path, 'home', return_value=home), patch.object(h.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as execute:
+        # 가짜 환경은 Python 조회에만 적용하고 하위 Git 프로세스의 실제 환경은 유지한다.
+        env = {**os.environ, 'PATH': '', 'CODEX_HARNESS_POWERSHELL': '', 'CODEX_VERIFICATION_POWERSHELL': ''}
+        with patch.object(os, 'environ', env), patch.object(h.Path, 'home', return_value=home), \
+                patch.object(h.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as execute:
             self.assertEqual(str(executable), h.find_pwsh())
             self.assertEqual(str(executable), execute.call_args.args[0][0])
 

@@ -13,7 +13,7 @@ Unity 작업에서는 `.codex/AGENTS.md`와 `.agents/skills/unity-project-contex
 | `.codex/agents/<역할>.toml` | `.claude/agents/<역할>.md` (Agent 도구의 같은 역할 이름) |
 | `.codex/hooks.json` | `.claude/settings.local.json` → `.claude/hooks/run-verification.sh` → 같은 `launch.ps1` |
 
-- 생성본은 직접 고치지 않는다. 원본을 고친 뒤 `scripts/ai/sync-claude.ps1`로 다시 만들고, 하네스 업데이트 후에는 `-Check`로 차이를 확인한다.
+- 설치와 별개로 공통 스킬·역할을 수정한 작업에서는 `scripts/ai/sync-claude.ps1`을 실행한 뒤 같은 명령에 `-Check`를 붙여 일치를 확인한다.
 - 공통 개선은 `AGENTS.md`의 하네스 개선 절차를 따른다. 공통 스킬·역할을 고친 뒤 생성본도 갱신하며, 직접 수정된 생성본은 검토 없이 `-Force`로 덮어쓰지 않는다.
 - Git 제외는 설치 때 선택한 로컬 exclude를 따른다. 공유 `.gitignore`를 자동 수정하지 않는다. 이미 추적되는 파일은 제외로 숨겨지지 않으므로 실제 상태를 확인한다. 강제 추가·추적 해제·게임 저장소 커밋은 별도 요청을 따른다.
 - 프로젝트의 `settings.local.json`에는 개인 권한·환경 변수·다른 훅이 섞일 수 있다. 전체 파일을 원본에 역반영하지 않고 공통 훅 변경만 원본에서 검토한다.
@@ -39,7 +39,7 @@ Unity 작업에서는 `.codex/AGENTS.md`와 `.agents/skills/unity-project-contex
 
 ## 설치·활성화 확인
 
-- 하네스 설치·업데이트는 기존 설정·훅을 보존하는 계획·충돌 병합·백업 절차를 따른다. 프로젝트별 공통 원본을 병합·보존했다면 설치 후 동기화 스크립트를 실행하고 `-Check`로 일치를 확인한다.
+- 하네스 설치·업데이트는 기존 설정·훅을 보존하는 계획·충돌 병합·백업 절차를 따른다. 설치 도구가 프로젝트의 최종 공통 원본으로 Claude 생성본을 갱신하고 `-Check`를 통과한 뒤 완료한다. 생성본의 직접 수정과 충돌하면 해당 파일을 확인한 뒤 다시 적용한다.
 - 실제 Unity 루트의 새 Claude 세션에서 지침·스킬 12개·역할 4개·훅을 확인한다. 제공되는 `/context`, `/agents`, `/hooks`, `/mcp` 화면과 스킬 목록을 사용하며 버전에 없는 명령을 가정하지 않는다.
 - MCP 등록·인증·Unity Editor 연결은 PC별 확인 항목이다. 이 배포는 Unity MCP·Context7·Codex 전용 플러그인을 자동 등록하거나 인증을 복사하지 않는다.
 - 파일 배치·구조 검사·로더 발견·실제 훅 검사·Editor 연결은 각각 구분한다. 미실행 항목을 통과로 보고하지 않는다.

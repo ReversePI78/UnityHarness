@@ -20,6 +20,10 @@ PACKAGE = Path(__file__).resolve().parents[1]
 STATE = '.codex/harness-install.json'
 SCHEMA = 1
 RECORDS = {'docs/ai/PROJECT.md': 'facts', 'docs/ai/HANDOFF.md': 'status'}
+CLAUDE_INPUTS = ('.agents/skills', '.codex/agents')
+CLAUDE_OUTPUTS = ('.claude/skills', '.claude/agents')
+CLAUDE_MANIFEST = '.claude/.sync-claude.json'
+CLAUDE_SYNC = 'scripts/ai/sync-claude.ps1'
 
 
 def sha(data):
@@ -43,7 +47,7 @@ def digest(path):
     return sha(data) if data is not None else None
 
 
-def safe(root, rel):
+def safe(root, rel, *, directory=False):
     """Reject traversal, Windows aliases and symlinks/junctions before following them."""
     parts = PurePosixPath(rel).parts
     if not parts or str(PurePosixPath(rel)) != rel or any(
@@ -61,8 +65,8 @@ def safe(root, rel):
                 raise ValueError(f'Linked path is not supported: {path}')
     if not path.resolve().is_relative_to(root.resolve()):
         raise ValueError(f'Path escapes project: {rel}')
-    if path.exists() and not path.is_file():
-        raise ValueError(f'Expected a file: {path}')
+    if path.exists() and not (path.is_dir() if directory else path.is_file()):
+        raise ValueError(f'Expected a {"directory" if directory else "file"}: {path}')
     return path
 
 
@@ -177,6 +181,65 @@ def syntax(rel, data):
         json.loads(data.decode('utf-8-sig'))
 
 
+def claude_generated(rel):
+    return rel == CLAUDE_MANIFEST or rel.startswith(tuple(folder+'/' for folder in CLAUDE_OUTPUTS))
+
+
+def claude_snapshot(root):
+    def fail(error):
+        raise error
+
+    files = {}
+    for rel in ('AGENTS.md', CLAUDE_SYNC, CLAUDE_MANIFEST):
+        data = read(safe(root, rel))
+        if data is not None:
+            files[rel] = data
+    for folder in (*CLAUDE_INPUTS, *CLAUDE_OUTPUTS):
+        start = safe(root, folder, directory=True)
+        if not start.exists():
+            continue
+        for current, dirs, names in start.walk(on_error=fail):
+            for name in dirs:
+                safe(root, (current/name).relative_to(root).as_posix(), directory=True)
+            for name in names:
+                rel = (current/name).relative_to(root).as_posix()
+                files[rel] = safe(root, rel).read_bytes()
+    return files
+
+
+def sync_claude(root, pwsh, *, check=False):
+    command = [pwsh, '-NoProfile', '-File', str(safe(root, CLAUDE_SYNC))]
+    if check:
+        command.append('-Check')
+    result = subprocess.run(command, cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    if result.returncode:
+        reason = 'Claude 생성본 검사 실패' if check else 'Claude 생성본 준비 실패'
+        raise ValueError(f'{reason}:\n{result.stdout}{result.stderr}')
+    return result.stdout.strip()
+
+
+def prepare_claude(snapshot, prepared, pwsh):
+    # 병합 결과와 현 프로젝트의 생성 목록을 함께 복사해 덮어쓰기 충돌을 먼저 확인한다.
+    staged = snapshot.copy()
+    sources = tuple(folder+'/' for folder in CLAUDE_INPUTS)
+    staged.update({rel: data for rel, data in prepared.items()
+                   if rel in {'AGENTS.md', CLAUDE_SYNC} or rel.startswith(sources)})
+    with tempfile.TemporaryDirectory(prefix='harness-claude-') as temporary:
+        root = Path(temporary).resolve()
+        for rel, data in staged.items():
+            target = safe(root, rel)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        sync_claude(root, pwsh)
+        after = claude_snapshot(root)
+    managed = set(json.loads(after[CLAUDE_MANIFEST])['files']) | {CLAUDE_MANIFEST}
+    if any(not claude_generated(rel) or rel not in after for rel in managed):
+        raise ValueError('Claude 생성 목록의 경로나 파일이 올바르지 않습니다.')
+    changes = {rel: after.get(rel) for rel in snapshot.keys() | after.keys()
+               if claude_generated(rel) and after.get(rel) != snapshot.get(rel)}
+    return managed, changes
+
+
 def repository_metadata():
     """Record a real source checkout; never export Git credentials into project state."""
     config = PACKAGE/'harness-repository.json'
@@ -219,7 +282,9 @@ def inspect(project):
             if desired is None:
                 raise ValueError(f'Record template has no unique managed block: {rel}')
         status, candidate = 'conflict', None
-        if current is None:
+        if claude_generated(rel):
+            status = 'generate'
+        elif current is None:
             status, candidate = 'create', desired
         elif rel in RECORDS:
             candidate = replace_block(current, RECORDS[rel], block_content(RECORDS[rel], info, version))
@@ -244,7 +309,8 @@ def inspect(project):
                         'status': status, 'content': encode(candidate) if candidate is not None else None}
     return {'schema': SCHEMA, 'project': str(root), 'source': str(PACKAGE), 'source_id': source_id(files),
             'version': version, 'repository': repository_metadata(), 'state_hash': digest(state_path), 'git': git_info(root), 'facts': info,
-            'files': entries, 'retained_removed': sorted(set(prior['files'])-set(files))}
+            'files': entries,
+            'retained_removed': sorted(rel for rel in prior['files'].keys()-files.keys() if not claude_generated(rel))}
 
 
 def load_plan(path):
@@ -279,6 +345,8 @@ def find_pwsh():
 def verify(project, pwsh=None):
     root = Path(project).resolve()
     for rel in inventory():
+        if claude_generated(rel):
+            continue
         path = safe(root, rel)
         if not path.is_file():
             raise ValueError(f'Missing installed file: {rel}')
@@ -357,7 +425,9 @@ def apply(project, plan, choice, backup_root=None):
     for rel, entry in plan['files'].items():
         if decode(entry['source']) != files[rel] or digest(safe(root, rel)) != entry['expected']:
             raise ValueError(f'File/source changed; inspect again: {rel}')
-        if entry['status'] not in {'create', 'update', 'resolved', 'unchanged', 'preserve'}:
+        if entry['status'] == 'generate' and claude_generated(rel):
+            continue
+        if claude_generated(rel) or entry['status'] not in {'create', 'update', 'resolved', 'unchanged', 'preserve'}:
             raise ValueError(f'Unresolved conflict: {rel}')
         if entry['status'] in {'create', 'update', 'resolved'} and entry['content'] is None:
             raise ValueError(f'No prepared content: {rel}')
@@ -367,11 +437,16 @@ def apply(project, plan, choice, backup_root=None):
     pwsh = find_pwsh()  # Required verification runtime is checked before any mutation.
     git = plan['git']
     prior = json.loads(state_path.read_text(encoding='utf-8')) if state_path.exists() else {'files': {}}
-    managed = set(plan['files']) | set(prior['files']) | {STATE}
+    prepared = {rel: decode(entry['content']) for rel, entry in plan['files'].items()
+                if entry['status'] in {'create', 'update', 'resolved'}}
+    claude_before = claude_snapshot(root)
+    generated, claude_changes = prepare_claude(claude_before, prepared, pwsh)
+    managed = {rel for rel in files.keys() | prior['files'].keys() if not claude_generated(rel)} | generated | {STATE}
     for rel in managed:
         safe(root, rel)
-    changes = [(safe(root, rel), decode(e['content'])) for rel, e in plan['files'].items()
-               if e['status'] in {'create', 'update', 'resolved'} and e['expected'] != sha(decode(e['content']))]
+    changes = [(safe(root, rel), data) for rel, data in prepared.items()
+               if plan['files'][rel]['expected'] != sha(data)]
+    changes.extend((safe(root, rel), data) for rel, data in sorted(claude_changes.items()))
     exclude_path = Path(git['exclude']) if git else None
     if git:
         desired = exclude_bytes(read(exclude_path), root, git, managed, choice)
@@ -400,19 +475,25 @@ def apply(project, plan, choice, backup_root=None):
         for rel, entry in plan['files'].items():
             if digest(safe(root, rel)) != entry['expected']:
                 raise ValueError(f'Concurrent change: {rel}')
+        if claude_snapshot(root) != claude_before:
+            raise ValueError('동기화 준비 후 공통 원본 또는 Claude 생성본이 변경됐습니다. 다시 inspect 하세요.')
         if digest(state_path) != plan['state_hash'] or git_info(root) != git:
             raise ValueError('Concurrent state/Git change.')
         for p, original, desired in before[:-1]:
             if digest(p) != (sha(original) if original is not None else None):
                 raise ValueError(f'Concurrent change: {p}')
             written.append((p, original, desired))
-            atomic_write(p, desired, created)
-        validation = verify(root, pwsh)
+            if desired is None:
+                p.unlink()
+            else:
+                atomic_write(p, desired, created)
+        validation = '\n'.join((verify(root, pwsh), sync_claude(root, pwsh, check=True)))
         reporting = git_report(root, git, managed)
-        records = prior['files'].copy()
-        for rel, entry in plan['files'].items():
+        records = {rel: entry for rel, entry in prior['files'].items() if not claude_generated(rel)}
+        for rel in sorted({rel for rel in files if not claude_generated(rel)} | generated):
             current = read(safe(root, rel))
-            records[rel] = {'source': entry['source'], 'installed': encode(current), 'installed_hash': sha(current)}
+            records[rel] = {'source': encode(files.get(rel, current)), 'installed': encode(current),
+                            'installed_hash': sha(current)}
         state = {'schema': SCHEMA, 'project': str(root), 'version': plan['version'], 'git_exclude': choice,
                  'source': str(PACKAGE), 'repository': plan.get('repository'),
                  'source_commit': (plan.get('repository') or {}).get('commit'), 'backup': str(backup), 'files': records}
@@ -483,7 +564,10 @@ def main():
     elif args.command == 'apply':
         print(json.dumps(apply(args.project, load_plan(args.plan), args.git_exclude, args.backup_root), ensure_ascii=False, indent=2))
     else:
-        print(verify(args.project))
+        root = Path(args.project).resolve()
+        pwsh = find_pwsh()
+        print(verify(root, pwsh))
+        print(sync_claude(root, pwsh, check=True))
 
 
 if __name__ == '__main__':
