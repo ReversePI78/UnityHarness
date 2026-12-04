@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).with_name('verification.py')
 spec = importlib.util.spec_from_file_location('verification', SCRIPT)
@@ -60,7 +61,8 @@ class VerificationTests(unittest.TestCase):
         return self.post(id_, command, {'exit_code': process.returncode, 'output': process.stdout})
 
     def state(self):
-        return json.loads(next((self.store / 'sessions').glob('*.json')).read_text(encoding='utf-8'))
+        path = v.session_state_path(v.norm(self.root), 'session-1', self.turn)
+        return json.loads(path.read_text(encoding='utf-8'))
 
     def test_read_only_and_preexisting_changes(self):
         (self.root / 'existing.cs').write_text('user work')
@@ -74,10 +76,9 @@ class VerificationTests(unittest.TestCase):
         (self.base / '.git/info/exclude').write_text('/UnityProject/docs/')
         self.edit()
         self.assertEqual('block', self.call('Stop')['decision'])
-        self.turn = 'continuation-new-turn'
         id_ = self.pre()
         self.post(id_)
-        self.assertNotIn('decision', self.call('Stop', stop_hook_active=True))
+        self.assertIn('structure:missing', self.call('Stop', stop_hook_active=True)['systemMessage'])
         self.assertEqual({}, self.call('Stop', stop_hook_active=False))
 
     def test_success_invalidated_by_final_edit(self):
@@ -103,7 +104,6 @@ class VerificationTests(unittest.TestCase):
         self.edit('docs/design/systems/turn.md')
         self.check('structure')
         self.assertIn('design:missing', self.call('Stop')['reason'])
-        self.turn = 'turn-2'
         self.edit('docs/design/systems/turn.md', 'changed again')
         self.edit('docs/ai/PROJECT.md')
         self.check('structure')
@@ -175,6 +175,33 @@ class VerificationTests(unittest.TestCase):
         self.post(id_)
         self.assertEqual({}, self.call('Stop'))
 
+    def test_partial_scan_warns_even_without_detected_changes(self):
+        (self.root / 'a-visible.md').write_text('baseline')
+        unseen = self.root / 'z-unseen.cs'
+        unseen.write_text('old')
+        with patch.object(v, 'LIMIT', 1):
+            id_ = self.pre('edit via shell')
+            unseen.write_text('invisible change')
+            self.post(id_, 'edit via shell')
+            self.assertEqual([], self.state()['changed'])
+            output = self.call('Stop')
+        self.assertNotIn('decision', output)
+        self.assertIn('tracking:partial', output['systemMessage'])
+
+    def test_transient_partial_scan_remains_unverified(self):
+        self.edit('src/code.cs')
+        (self.root / 'existing.md').write_text('baseline')
+        id_ = self.pre()
+        with patch.object(v, 'LIMIT', 1):
+            self.post(id_)
+        process, receipt = self.delegated()
+        self.assertEqual(2, process.returncode)
+        self.assertIn('file tracking is incomplete', process.stderr)
+        self.assertIsNone(receipt)
+        first_stop = self.call('Stop')
+        self.assertIn('tracking:partial', first_stop['reason'])
+        self.assertIn('tracking:partial', self.call('Stop', stop_hook_active=True)['systemMessage'])
+
     def test_protocol_text_output_and_shell_batch(self):
         self.assertEqual(0, v.exit_code('Process exited with code 0\nOutput: done'))
         self.assertEqual(1, v.exit_code({'content': [{'text': '{"exit_code":1}'}]}))
@@ -204,7 +231,7 @@ class VerificationTests(unittest.TestCase):
         self.assertNotIn('decision', self.call('Stop', stop_hook_active=True))
 
     def parent_token(self):
-        path = next((self.store / 'sessions').glob('*.json'))
+        path = v.session_state_path(v.norm(self.root), 'session-1', self.turn)
         return path.stem + ':' + self.state()['run_id']
 
     def delegated(self, kind='test', code=0, command=None, cwd=None, token=None):
@@ -215,14 +242,28 @@ class VerificationTests(unittest.TestCase):
     def import_receipt(self, receipt, token=None, cwd=None):
         return subprocess.run([sys.executable, str(SCRIPT), 'import-check', '--parent-token', token or self.parent_token(), '--receipt', receipt], cwd=cwd or self.root, env=self.env, capture_output=True, text=True)
 
-    def test_parent_success_after_child_context_isolated(self):
+    def test_parent_success_when_child_shares_session_and_cwd(self):
         self.edit('src/code.py')
         token = self.parent_token()
-        child = {'session_id': 'child-session', 'turn_id': 'child-turn', 'cwd': str(self.root), 'tool_name': 'Bash', 'tool_use_id': 'child-tool'}
+        child = {'session_id': 'session-1', 'turn_id': 'child-turn', 'cwd': str(self.root), 'tool_name': 'Bash', 'tool_use_id': 'child-tool'}
         v.hook({**child, 'hook_event_name': 'PreToolUse'})
         process, receipt = self.delegated(token=token)
+        self.assertEqual(0, process.returncode, process.stderr)
         v.hook({**child, 'hook_event_name': 'PostToolUse', 'tool_response': {'exit_code': 0, 'output': process.stdout}})
-        self.assertEqual({}, v.hook({**child, 'hook_event_name': 'Stop'}))
+        self.assertIn('code:missing', self.call('Stop')['reason'])
+        self.assertEqual(0, self.import_receipt(receipt, token=token).returncode)
+        self.assertEqual({}, self.call('Stop', stop_hook_active=True))
+
+    def test_active_legacy_parent_keeps_its_token_after_update(self):
+        self.edit('src/code.py')
+        root = v.norm(self.root)
+        current = v.session_state_path(root, 'session-1', self.turn)
+        legacy = v.session_state_path(root, 'session-1', '')
+        current.rename(legacy)
+        token = self.parent_token()
+        self.assertTrue(token.startswith(legacy.stem + ':'))
+        process, receipt = self.delegated(token=token)
+        self.assertEqual(0, process.returncode, process.stderr)
         self.assertEqual(0, self.import_receipt(receipt, token=token).returncode)
         self.assertEqual({}, self.call('Stop'))
 

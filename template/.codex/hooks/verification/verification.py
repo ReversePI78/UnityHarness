@@ -29,6 +29,19 @@ def norm(value):
 def digest(value):
     return hashlib.sha256(value.encode('utf-8')).hexdigest()
 
+def session_state_path(root, session, turn):
+    session_key = root + '\n' + session
+    session_file = STORE / 'sessions' / (digest(session_key) + '.json')
+    if not turn:
+        return session_file
+    # 기존 설치에서 진행 중인 같은 턴은 파일과 부모 토큰을 그대로 사용한다.
+    try:
+        if json.loads(session_file.read_text(encoding='utf-8')).get('turn') == turn:
+            return session_file
+    except (OSError, ValueError, AttributeError):
+        pass
+    return STORE / 'sessions' / (digest(session_key + '\n' + turn) + '.json')
+
 def file_hash(path):
     try:
         with open(path, 'rb') as stream:
@@ -117,12 +130,12 @@ def scan(root, explicit=()):
     for folder, dirs, files in os.walk(root, onerror=walk_error, followlinks=False):
         dirs[:] = sorted(d for d in dirs if d not in SKIP and not os.path.islink(os.path.join(folder, d)) and not Path(folder, d).is_junction())
         for name in sorted(files):
-            if not os.path.islink(os.path.join(folder, name)):
-                add(os.path.join(folder, name))
             if len(result) >= LIMIT or time.monotonic() - started > 2:
                 issues.append('파일 탐색 한도 초과: 명시적 수정 경로 외에는 변경 누락 가능')
                 dirs[:] = []
                 break
+            if not os.path.islink(os.path.join(folder, name)):
+                add(os.path.join(folder, name))
         if issues and ('한도' in issues[-1]):
             break
     for path in explicit:
@@ -164,7 +177,8 @@ def refresh(state, snapshot, issues):
             changed.append(path)
     state['changed'] = sorted(set(state['changed']) | set(changed))
     state['snapshot'] = {**previous, **snapshot} if issues else snapshot
-    state['issues'] = issues
+    # 한 번 놓친 범위는 뒤의 전체 탐색만으로 검사 전 상태를 복원할 수 없다.
+    state['issues'] = sorted(set(state['issues']) | set(issues))[:5]
     return changed
 
 def response_text(response):
@@ -233,13 +247,13 @@ def hook(payload):
     session = payload.get('session_id')
     if not session:
         return {'systemMessage': '검증 훅: session_id가 없어 상태 기록을 건너뛰었습니다.'}
-    state_path = STORE / 'sessions' / (digest(root + '\n' + session) + '.json')
+    turn = payload.get('turn_id') or ''
+    state_path = session_state_path(root, session, turn)
     with lock(state_path.with_suffix('.lock')):
         state = json.loads(state_path.read_text(encoding='utf-8')) if state_path.exists() else None
-        turn = payload.get('turn_id', '')
-        if state and state['closed'] and event == 'Stop' and turn == state['turn']:
+        if state and state['closed'] and event == 'Stop':
             return {}
-        fresh = not state or (event != 'Stop' and (state['closed'] or (turn and turn != state['turn'] and not state['continued'])))
+        fresh = not state or state['closed']
         if fresh and event != 'PreToolUse':
             # A missing pre baseline cannot distinguish pre-existing user work.
             return {'systemMessage': '검증 훅: 수정 전 기준점이 없어 이번 호출의 변경을 자동 판정하지 않았습니다.'} if event == 'PostToolUse' else {}
@@ -251,8 +265,6 @@ def hook(payload):
         else:
             # Pre callbacks also catch changes made between tools by another process.
             refresh(state, snapshot, issues)
-            if turn:
-                state['turn'] = turn
         output = {}
         if event == 'PreToolUse':
             args = tool_input(payload)
@@ -301,9 +313,9 @@ def hook(payload):
                         note = cat + ':' + kind + ':' + result['outcome']
                         if note not in missing:
                             missing.append(note)
-            if state['issues'] and files:
+            if state['issues']:
                 missing.append('tracking:partial')
-            if missing and not payload.get('stop_hook_active', False) and not state['continued']:
+            if files and missing and not payload.get('stop_hook_active', False) and not state['continued']:
                 state['continued'] = True
                 paths_note = ', '.join(Path(p).name for p in files)[:600]
                 output = {'decision': 'block', 'reason': '개인 검증 훅: 최종 변경본의 검증 근거를 보완하세요 (' + ', '.join(missing) + '). 변경: ' + paths_note + '. 기존 프로젝트 절차에 맞는 필요한 검사만 실행하세요. 검증 기록 방법은 ' + GUIDE + '를 참고하세요. 실제 Unity/MCP 결과를 얻었다면 그 근거를 보고하고, 도구·환경 부족 또는 범위상 실행할 수 없으면 이유와 미검증 범위를 최종 답변에 명시하세요. 통과를 만들어 쓰거나 설치·설정 변경으로 확대하지 마세요. 이 훅은 한 번만 보완을 요청합니다.'}
@@ -311,8 +323,11 @@ def hook(payload):
                 state['closed'] = True
                 state['continued'] = False
                 state['pending'] = {}
+                state['snapshot'] = {}
                 if missing:
                     output = {'systemMessage': '개인 검증 훅: 남은 검증 상태 ' + ', '.join(missing) + '. 실제 검증 결과와 실패·불가·미검증 범위를 최종 답변에 명시하세요. 추가 자동 재시도는 없습니다.'}
+                    if state['issues']:
+                        output['systemMessage'] += ' 파일 탐색이 불완전해 감지하지 못한 변경이 있을 수 있습니다. 작업 범위와 실제 변경을 직접 확인하세요.'
         atomic_json(state_path, state)
         return output
 
@@ -330,7 +345,7 @@ def read_parent(path, token):
     snapshot, issues = scan(state['root'], state['changed'])
     refresh(state, snapshot, issues)
     atomic_json(path, state)
-    if issues:
+    if state['issues']:
         raise ValueError('parent file tracking is incomplete')
     return state
 
