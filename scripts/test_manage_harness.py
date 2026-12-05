@@ -88,6 +88,23 @@ class ManagementTests(unittest.TestCase):
         settings.write_text(json.dumps(data), encoding='utf-8')
         self.assertFalse(m.publish_path('template/.claude/settings.local.json'))
 
+    def test_origin_maintenance_and_optional_skills_are_publishable_but_not_installed(self):
+        for rel in ('.codex/config.toml', '.codex/agents/harness_reviewer.toml',
+                    '.claude/agents/harness_reviewer.md', 'docs/harness-maintenance.md',
+                    'optional/skills/game-design/SKILL.md'):
+            self.assertTrue(m.publish_path(rel), rel)
+        inventory = h.inventory()
+        self.assertNotIn('.codex/agents/harness_reviewer.toml', inventory)
+        self.assertNotIn('.claude/agents/harness_reviewer.md', inventory)
+        self.assertNotIn('.agents/skills/game-design/SKILL.md', inventory)
+        self.assertFalse(m.publish_path('template/.codex/agents/harness_reviewer.toml'))
+        self.assertFalse(m.publish_path('template/.claude/agents/harness_reviewer.md'))
+        self.assertFalse(m.publish_path('optional/skills/game-design/.env'))
+        config = self.package/'.codex/config.toml'
+        with config.open('a', encoding='utf-8') as config_file:
+            config_file.write('\n[mcp_servers.private]\ncommand = "fixture"\n')
+        self.assertFalse(m.publish_path('.codex/config.toml'))
+
     def test_skill_promotion_regenerates_claude_in_same_transaction(self):
         rel = '.agents/skills/bug-fix/SKILL.md'
         self.edit(self.project, rel, '\n공통 스킬 개선\n')

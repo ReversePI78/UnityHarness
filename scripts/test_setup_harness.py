@@ -205,14 +205,16 @@ class InstallerTests(unittest.TestCase):
         path = self.root/'.codex/AGENTS.md'
         source = self.package/'template/.codex/AGENTS.md'
         path.write_bytes(path.read_bytes()+b'\nLocal addition\n')
-        source.write_bytes(source.read_bytes().replace('# 개인 Codex 공통 지침'.encode(), '# 개인 Unity 공통 지침'.encode()))
+        initial_title = source.read_bytes().splitlines()[0]
+        updated_title = b'# Updated source guide'
+        source.write_bytes(source.read_bytes().replace(initial_title, updated_title, 1))
         plan = h.inspect(self.root)
         self.assertEqual('update', plan['files']['.codex/AGENTS.md']['status'])
         h.apply(self.root, plan, 'no', self.backup)
         self.assertIn(b'Local addition', path.read_bytes())
-        self.assertIn('# 개인 Unity 공통 지침'.encode(), path.read_bytes())
-        path.write_bytes(path.read_bytes().replace('# 개인 Unity 공통 지침'.encode(), b'# LOCAL TITLE'))
-        source.write_bytes(source.read_bytes().replace('# 개인 Unity 공통 지침'.encode(), b'# SOURCE TITLE'))
+        self.assertIn(updated_title, path.read_bytes())
+        path.write_bytes(path.read_bytes().replace(updated_title, b'# LOCAL TITLE'))
+        source.write_bytes(source.read_bytes().replace(updated_title, b'# SOURCE TITLE'))
         self.assertEqual('conflict', h.inspect(self.root)['files']['.codex/AGENTS.md']['status'])
 
     def test_removed_source_files_are_retained(self):

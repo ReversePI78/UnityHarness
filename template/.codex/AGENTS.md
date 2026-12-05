@@ -1,28 +1,9 @@
-# 개인 Codex 공통 지침
+# 작업별 Unity 참고 자료
 
-이 공통 지침은 로컬 config.toml의 developer_instructions에서 명시적으로 읽도록 연결한다. 이 파일 자체의 자동 주입은 가정하지 않는다. 다른 프로젝트에 복사할 때 하네스 루트 기준 `.codex/`와 `.agents/skills/unity-project-context/`를 함께 배치한다.
+저장소의 [AGENTS.md](../AGENTS.md)가 작업 범위와 기본 확인 기준이다. 아래 자료는 해당 판단이 필요할 때 연다.
 
-## Unity 도구와 설계 맥락
-
-- Unity 프로젝트의 구현·수정·설정·오류 조사·설명·검토에서는 [unity-project-context 스킬](../.agents/skills/unity-project-context/SKILL.md)을 참고한다. 현재 작업의 대상이 Unity인지 실제 프로젝트 파일이나 명시적인 사용자 설명으로 확인하고, Unity와 관계없는 작업에는 적용하지 않는다.
-- 공통 스킬은 설치 도구·필요한 문서·기존 구조·확정된 설계 기준을 확인하는 절차이다. 프로젝트별 AGENTS.md, 컨벤션, 담당 범위와 기존 작업을 존중하고, 해당 프로젝트의 규칙을 다른 프로젝트에 옮기지 않는다.
-- 설치 도구와 사용처는 프로젝트의 설치 도구 목록에서 관리한다. 개인 환경·설계 메모는 기존 개인 Codex 기록에 두고, 질문·설명·검토에서는 관련 자료를 읽어 확인한다.
-- 관련 구현·수정에서는 확인한 사실을 유지하고 완료 시 변경 코드와 확정 기준을 대조한다. 새 사용 정책·설계 기준은 사용자와 정하며, 설치되어 있다는 이유만으로 기존 방식을 전환하지 않는다.
-
-## 구현 전 계획·라이브러리 활용·에셋 작업 범위
-
-- 메인은 Unity 기능 구현 시작 전에 현재 Plan 모드 여부를 확인한다. 모드가 아니면 전환해 요구사항과 계획을 먼저 정리할지 한 번 묻고, 답변 전에는 읽기 전용 조사만 한다. 이미 해당 작업의 계획/실행 방식이 확정됐거나 사용자가 바로 구현하도록 지시했다면 재질문하지 않는다. 질문·검토·문서/하네스 정비에는 이 모드 질문을 적용하지 않는다.
-- Unity 기능 구현 전 [라이브러리 활용 절차](../.agents/skills/unity-project-context/SKILL.md#라이브러리-기능을-적절하게-활용하기)에 따라 설치 도구와 기존 사용처를 확인하고 재사용할 기능을 정한다.
-- 일반 기능 구현의 기본 범위는 코드와 기존 객체의 필수 컴포넌트/Inspector 연결 및 확정된 값이다. 프리팹 생성/계층 구성, 씬 배치, 다른 자산의 생성/내용 변경은 명시 요청 또는 승인한 계획에 구체적으로 포함된 범위에서 수행한다. 에디터·MCP·Editor 스크립트·직접 파일 수정에 동일하게 적용한다.
-- Unity Editor 조작에는 Unity MCP와 Unity CLI를 우선 사용한다. [연결 확인 절차](../docs/ai/UNITY.md#unity-editor-조작과-연결-확인)에 따라 연결이 막힌 원인과 사용자에게 필요한 조치를 안내한다. 두 도구로 처리하기 어렵다고 확인한 작업은 사용자의 명시적 허락을 받은 범위에서만 Computer Use로 조작한다.
-- 상세한 요구사항 질문·라이브러리 선택·공유 프리팹/런타임 생성 판단·수동 설정 안내는 [unity-project-context 스킬](../.agents/skills/unity-project-context/SKILL.md)의 관련 절을 따른다. 현재 프로젝트의 더 구체적인 지침과 사용자 요청을 함께 확인하며 충돌하면 작업 전에 알린다. 이 정책은 에이전트의 판단 지침이며 도구 호출을 기술적으로 차단하거나 실제 모드를 자동 전환하는 기능은 아니다.
-
-## 소프트웨어 개발 기본 원칙
-
-- 코드 설계·작성·수정·리뷰에서는 KISS(단순하게 유지), YAGNI(현재 필요한 범위 구현), DRY(같은 지식·규칙의 중복 방지)를 기본 판단 기준으로 적용한다. 상세 조건은 [KISS YAGNI DRY](../docs/ai/CODING_CONVENTIONS.md#kiss-yagni-dry)를 따른다.
-- 요구사항과 필요한 오류 처리·수명 관리·검증을 충족하는 가장 단순한 설계를 선택한다. 확인되지 않은 미래 기능이나 확장용 계층은 미리 만들지 않고, 같은 변경 이유의 중복은 기존 코드·기능 재사용 또는 적절한 공통화로 줄인다.
-- 모양만 비슷하고 역할·계약·변경 이유가 다른 코드는 억지로 합치지 않는다. 원칙 적용으로 요청 밖의 전면 재설계·게임 코드 정리·설치·자산 변경을 수행하지 않는다. 의미 있는 설계 절충은 실제 근거와 함께 설명한다.
-
-## 하네스 개선 제안
-
-- 작업 중 확인한 공통 하네스 개선은 사용자가 먼저 요청하기를 기다리지 않고 [self-update 개선 절차](../.agents/skills/self-update/references/harness-improvement.md)에 따라 제안한다. 구체적인 공통 변경을 승인받으면 원본 반영·검증·연결된 원본 저장소 게시까지 처리하며, 프로젝트 전용 변경·원본 미연결·실행 실패를 구분해 보고한다.
+- 새 프로젝트나 여러 시스템 조사: [환경과 기존 설계](../.agents/skills/unity-project-context/references/project-context.md)
+- 새 API·라이브러리 재사용 판단: [설치 도구와 문서 조회](../.agents/skills/unity-project-context/references/library-use.md)
+- 범위·완료 기준과 구현 계획: [요구사항 정리](../.agents/skills/unity-project-context/references/implementation-planning.md)
+- 씬·프리팹·Editor 변경: [자산 작업 범위](../.agents/skills/unity-project-context/references/asset-boundaries.md)와 [Unity 작업 보호 기준](../docs/ai/UNITY.md)
+- 독립 조사·리뷰·검증: [역할 안내](agents/README.md). 위임 검증 영수증 처리에는 [검증 훅 안내](hooks/verification/README.md)를 참고한다.

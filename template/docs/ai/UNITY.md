@@ -4,13 +4,13 @@
 공통 권한·작업 범위는 [AGENTS.md](../../AGENTS.md), 실제 구조와 기능 위치는 [PROJECT.md](PROJECT.md)를 따른다.
 해당 변경에 관련된 항목만 적용하며, 이 문서는 매번 Editor 실행이나 전체 프로젝트 검수를 요구하지 않는다.
 
-코드·필수 연결·프리팹 구성·씬 배치·다른 자산 편집의 허용 범위는 [로컬 공통 지침](../../.codex/AGENTS.md)과 [맥락 스킬의 에셋 작업 경계](../../.agents/skills/unity-project-context/SKILL.md#unity-에셋-작업-경계)를 따른다. 이 문서는 그 범위 안에서 수행하는 변경의 Unity 참조·저장값·미저장 작업 보호와 검증을 담당한다. 에디터·MCP·Editor 스크립트·텍스트 수정에 같은 작업 경계를 적용한다.
+에디터·MCP·Editor 스크립트·텍스트 수정에 같은 [자산 작업 범위](../../.agents/skills/unity-project-context/references/asset-boundaries.md)를 적용한다.
 
 ## Runtime과 Editor 의존 분리
 
 - 플레이어에 포함되는 코드에 `UnityEditor`·Editor API·Editor 또는 Tests 어셈블리 의존이 남지 않도록 한다.
 - Editor 전용 코드와 관련 `using`·필드·타입·호출부는 `#if UNITY_EDITOR` 등 적절한 조건부 컴파일 또는 Editor 전용 영역으로 분리한다. 기존 폴더·어셈블리의 실제 컴파일 구성을 확인하며 폴더 이름만으로 분리됐다고 단정하지 않는다.
-- 개발용 디버깅·진단 로그(Debug.Log·Debug.LogWarning·Debug.LogError 등), 진단 전용 계산·보조 멤버·호출부는 모두 `#if UNITY_EDITOR`로 감싼다. Inspector 연결·계층·필수 참조 오류 진단도 포함하며 Development Build에서도 실행하지 않는다. 상세 기준은 [주석·오류·로그](CODING_CONVENTIONS.md#주석오류로그)를 따른다.
+- 에디터 전용 API와 진단이 플레이어 빌드에 들어가지 않도록 컴파일 경계를 확인한다. 로깅 형식과 개발 빌드 정책은 대상 프로젝트 기준을 적용한다.
 - 런타임 안전 검사와 실패 처리(null·계약·유효성 검사, 비활성화·return·정리·필요한 예외 처리)는 가드 밖에 유지한다. 진단 로그와 안전 처리가 한 분기에 있으면 로그만 분리해 가드한다. 이 기준을 적용하기 위해 새 asmdef·폴더 구조를 자동으로 만들거나 기존 코드를 광역 이동하지 않는다.
 
 조건부 컴파일 기능의 근거: [Unity 6.3 조건부 컴파일](https://docs.unity3d.com/6000.3/Documentation/Manual/platform-dependent-compilation.html). 위 적용 범위는 개인 작업 기준이다.
