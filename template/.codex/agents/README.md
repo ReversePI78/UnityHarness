@@ -45,3 +45,7 @@
 새 채팅에서 설치된 Unity 역할의 발견과 지침에 따른 실제 위임을 확인한다. 기존 채팅에는 역할 목록/도구 스키마가 즉시 갱신되지 않을 수 있다. 커스텀 역할을 선택할 수 없는 실행 환경은 정의 로딩이나 실제 호출을 검증한 것으로 보고하지 않는다. 훅의 `/hooks` 신뢰 검토는 별도이며 우회하지 않는다.
 
 공식 형식·모델 설정·권한 상속 근거: [OpenAI Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents). 역할 분담·호출 조건·Editor 사용권·영수증 승계는 사용자가 선택한 개인 운영 방식이다.
+
+## UnityHarness 원본 PR의 독립 검토
+
+[UnityHarness 원본의 독립 검토 절차](https://github.com/ReversePI78/UnityHarness/blob/main/docs/harness-maintenance.md#unityharness-원본-pr의-독립-검토)를 따른다.
