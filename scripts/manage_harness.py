@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import uuid
 from urllib.parse import urlsplit
 
@@ -185,7 +186,7 @@ def private_path(rel):
 
 
 def common_path(rel):
-    if private_path(rel):
+    if private_path(rel) or rel == '.codex/agents/harness_reviewer.toml':
         return False
     if rel in {'AGENTS.md', 'CLAUDE.md'}:
         return True
@@ -510,6 +511,8 @@ def publish_path(rel):
         return False
     if rel.startswith('template/'):
         item = rel[len('template/'):]
+        if item == '.claude/agents/harness_reviewer.md':
+            return False
         if item == '.claude/settings.local.json':
             # 개인 권한·환경 변수·다른 서버를 배포 설정에 섞지 않는다.
             value = json.loads(installer.safe(PACKAGE, rel).read_text(encoding='utf-8'))
@@ -520,8 +523,25 @@ def publish_path(rel):
             manifest = json.loads((PACKAGE/'template/.claude/.sync-claude.json').read_text(encoding='utf-8'))
             expected = manifest.get('files', {}).get(item)
             return expected is not None and expected == installer.digest(installer.safe(PACKAGE, rel))
-        return common_path(item) or item in {'docs/ai/PROJECT.md', 'docs/ai/HANDOFF.md', 'docs/ai/COMMANDS.md', 'docs/ai/plans/.gitkeep', 'docs/ai/decisions/.gitkeep'}
-    return rel in {'README.md', 'VERSION', '.gitignore', '.gitattributes', CONFIG} or rel.startswith('scripts/') and Path(rel).suffix in {'.py', '.ps1', '.md'}
+        return common_path(item) or item in {'docs/ai/PROJECT.md', 'docs/ai/HANDOFF.md', 'docs/ai/COMMANDS.md', 'docs/ai/plans/.gitkeep', 'docs/ai/decisions/.gitkeep', 'docs/ai/unity/FOLDER_LAYOUT.md'}
+    if rel == '.codex/config.toml':
+        with installer.safe(PACKAGE, rel).open('rb') as config_file:
+            config = tomllib.load(config_file)
+        agents = config.get('agents')
+        return (
+            set(config) == {'agents'} and isinstance(agents, dict)
+            and set(agents) <= {'enabled', 'max_concurrent_threads_per_session'}
+            and type(agents.get('enabled', True)) is bool
+            and type(agents.get('max_concurrent_threads_per_session', 2)) is int
+            and agents.get('max_concurrent_threads_per_session', 2) > 0
+        )
+    if rel.startswith('optional/skills/'):
+        return len(Path(rel).parts) >= 4 and Path(rel).suffix.casefold() in {'.md', '.py', '.yaml'}
+    return rel in {
+        'README.md', 'VERSION', '.gitignore', '.gitattributes', CONFIG, 'AGENTS.md', 'CLAUDE.md',
+        '.codex/agents/harness_reviewer.toml', '.claude/agents/harness_reviewer.md',
+        'docs/harness-maintenance.md', 'optional/README.md',
+    } or rel.startswith('scripts/') and Path(rel).suffix in {'.py', '.ps1', '.md'}
 
 
 def prepare_publish(files, message, plan):

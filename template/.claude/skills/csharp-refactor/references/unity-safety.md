@@ -1,6 +1,6 @@
 # Unity 리팩토링 보호 기준
 
-Unity 대상에서만 읽는다. [unity-project-context](../../unity-project-context/SKILL.md)의 기존 조사·에셋 작업 경계와 대상 프로젝트의 [Unity 보호 문서](../../../../docs/ai/UNITY.md)를 우선한다. 문서 기록을 실제 코드·자산·설치 버전과 대조하며, 불확실한 엔진/API 동작은 설치 버전에 맞는 공식·동봉 자료로 확인한다.
+Unity 대상에서만 읽는다. [자산 작업 범위](../../unity-project-context/references/asset-boundaries.md)와 대상 프로젝트의 [Unity 보호 문서](../../../../docs/ai/UNITY.md)를 우선한다. 문서 기록을 실제 코드·자산·설치 버전과 대조하며, 불확실한 엔진/API 동작은 설치 버전에 맞는 공식·동봉 자료로 확인한다.
 
 ## 참조와 마이그레이션
 

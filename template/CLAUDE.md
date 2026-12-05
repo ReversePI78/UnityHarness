@@ -3,7 +3,7 @@
 # Claude Code·Codex 공통 하네스
 
 위 `AGENTS.md`가 공통 지침이다. 이 파일에는 Claude Code에서 달라지는 대응만 둔다. Codex와 함께 쓰며, Codex 설정을 대체하지 않는다.
-Unity 작업에서는 `.codex/AGENTS.md`와 `.agents/skills/unity-project-context/SKILL.md`도 읽는다.
+작업별 자료는 저장소 지침에 있는 조건으로 찾는다.
 
 ## 구성 대응
 
@@ -14,13 +14,13 @@ Unity 작업에서는 `.codex/AGENTS.md`와 `.agents/skills/unity-project-contex
 | `.codex/hooks.json` | `.claude/settings.local.json` → `.claude/hooks/run-verification.sh` → 같은 `launch.ps1` |
 
 - 설치와 별개로 공통 스킬·역할을 수정한 작업에서는 `scripts/ai/sync-claude.ps1`을 실행한 뒤 같은 명령에 `-Check`를 붙여 일치를 확인한다.
-- 공통 개선은 `AGENTS.md`의 하네스 개선 절차를 따른다. 공통 스킬·역할을 고친 뒤 생성본도 갱신하며, 직접 수정된 생성본은 검토 없이 `-Force`로 덮어쓰지 않는다.
+- 프로젝트 하네스를 수정할 때는 저장소 지침에 따라 적용 범위를 확인하고 생성본과 연결도 갱신한다.
 - Git 제외는 설치 때 선택한 로컬 exclude를 따른다. 공유 `.gitignore`를 자동 수정하지 않는다. 이미 추적되는 파일은 제외로 숨겨지지 않으므로 실제 상태를 확인한다. 강제 추가·추적 해제·게임 저장소 커밋은 별도 요청을 따른다.
 - 프로젝트의 `settings.local.json`에는 개인 권한·환경 변수·다른 훅이 섞일 수 있다. 전체 파일을 원본에 역반영하지 않고 공통 훅 변경만 원본에서 검토한다.
 
 ## Claude에서의 차이
 
-- 역할 위임: `AGENTS.md`의 unity_explorer·unity_docs_researcher·unity_reviewer·unity_validator와 UnityHarness 원본 검토용 harness_reviewer는 같은 이름의 서브에이전트로 호출한다. 동시 2개 제한은 지침으로 지킨다. 역할에는 Agent 도구가 차단되어 추가 위임이 없다.
+- 역할 위임: `AGENTS.md`의 unity_explorer·unity_docs_researcher·unity_reviewer·unity_validator는 같은 이름의 서브에이전트로 호출한다. 동시 2개 제한은 지침으로 지킨다. 역할에는 Agent 도구가 차단되어 추가 위임이 없다.
 - 조사·문서·리뷰의 쓰기 도구 차단은 Bash·PowerShell·MCP 쓰기까지 막는 파일 샌드박스가 아니다. 이 도구들도 읽기 전용 지침으로 제한한다.
 - 도구 이름: Codex의 apply_patch는 Edit/Write, exec_command는 Bash 또는 PowerShell에 해당한다.
 - 검증 기록: Claude의 도구 결과에는 종료 코드가 전달되지 않을 수 있으므로 자동 인식에 의존하지 않는다. 기록할 검사는 Bash 도구에서 `check.py`로 감싸 실행한다. PowerShell 도구로 실행한 검사는 자동 인식되지 않는다.
@@ -40,6 +40,6 @@ Unity 작업에서는 `.codex/AGENTS.md`와 `.agents/skills/unity-project-contex
 ## 설치·활성화 확인
 
 - 하네스 설치·업데이트는 기존 설정·훅을 보존하는 계획·충돌 병합·백업 절차를 따른다. 설치 도구가 프로젝트의 최종 공통 원본으로 Claude 생성본을 갱신하고 `-Check`를 통과한 뒤 완료한다. 생성본의 직접 수정과 충돌하면 해당 파일을 확인한 뒤 다시 적용한다.
-- 실제 Unity 루트의 새 Claude 세션에서 지침·스킬 12개·역할 5개·훅을 확인한다. 제공되는 `/context`, `/agents`, `/hooks`, `/mcp` 화면과 스킬 목록을 사용하며 버전에 없는 명령을 가정하지 않는다.
+- 실제 Unity 루트의 새 Claude 세션에서 지침·설치한 스킬·Unity 역할·훅을 확인한다. 제공되는 `/context`, `/agents`, `/hooks`, `/mcp` 화면과 스킬 목록을 사용하며 버전에 없는 명령을 가정하지 않는다.
 - MCP 등록·인증·Unity Editor 연결은 PC별 확인 항목이다. 이 배포는 Unity MCP·Context7·Codex 전용 플러그인을 자동 등록하거나 인증을 복사하지 않는다.
 - 파일 배치·구조 검사·로더 발견·실제 훅 검사·Editor 연결은 각각 구분한다. 미실행 항목을 통과로 보고하지 않는다.
