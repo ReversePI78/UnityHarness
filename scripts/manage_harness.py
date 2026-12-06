@@ -541,6 +541,7 @@ def publish_path(rel):
         'README.md', 'VERSION', '.gitignore', '.gitattributes', CONFIG, 'AGENTS.md', 'CLAUDE.md',
         '.codex/agents/harness_reviewer.toml', '.claude/agents/harness_reviewer.md',
         'docs/harness-maintenance.md', 'optional/README.md',
+        'optional/assets/portfolio-design-template.xlsx',
     } or rel.startswith('scripts/') and Path(rel).suffix in {'.py', '.ps1', '.md'}
 
 
