@@ -46,6 +46,6 @@
 
 공식 형식·모델 설정·권한 상속 근거: [OpenAI Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents). 역할 분담·호출 조건·Editor 사용권·영수증 승계는 사용자가 선택한 개인 운영 방식이다.
 
-## UnityHarness 원본 PR의 독립 검토
+## UnityHarness 공통 원본 게시
 
-[UnityHarness 원본의 독립 검토 절차](https://github.com/ReversePI78/UnityHarness/blob/main/docs/harness-maintenance.md#unityharness-원본-pr의-독립-검토)를 따른다.
+공통 반영이 승인되면 [UnityHarness 원본 관리 절차](https://github.com/ReversePI78/UnityHarness/blob/main/docs/harness-maintenance.md#검증과-원본-github-업데이트)에 따라 검증한 변경을 원본 `main`에 직접 게시한다.
